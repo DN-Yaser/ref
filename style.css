@@ -345,3 +345,90 @@ details.more summary { cursor: pointer; padding: 10px 4px; color: var(--primary)
   #cookView .grid { grid-template-columns: repeat(2, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ============================================================
+   انتخابگر جایگاه (پیشنهادی بالا، بقیه کم‌رنگ و قابل انتخاب)
+   ============================================================ */
+.locpick { display: grid; gap: 8px; }
+.lp-title { font-size: .85rem; color: var(--muted); margin: 8px 2px 0; font-weight: 700; }
+.lp-title.rec { color: var(--primary); }
+.lp {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: start;
+  min-height: 56px; padding: 10px 12px; border-radius: 18px;
+  border: 1.5px solid var(--border); background: var(--surface);
+}
+.lp.rec {
+  background: linear-gradient(135deg, var(--ice), var(--surface));
+  border-color: var(--primary);
+}
+.lp.dim { background: var(--surface2); opacity: .68; border-style: dashed; }
+.lp.dim:hover, .lp.dim:active { opacity: 1; }
+.lp.sel { border-width: 2.5px; border-color: var(--primary); opacity: 1; box-shadow: 0 0 0 3px rgba(15, 157, 148, .2); }
+.lp.dim.sel { background: var(--surface); }
+.lp-ck {
+  width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--border);
+  display: grid; place-items: center; font-size: .85rem; flex-shrink: 0;
+}
+.lp.sel .lp-ck { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.lp-t { flex: 1; min-width: 0; }
+.lp-t strong { display: block; font-size: .95rem; }
+.lp-t small { display: block; color: var(--muted); font-size: .78rem; line-height: 1.45; }
+.lp-z { font-size: .76rem; padding: 3px 10px; border-radius: 999px; background: var(--surface2); text-align: center; flex-shrink: 0; }
+.lp.rec .lp-z { background: var(--primary); color: var(--on-primary); font-weight: 700; }
+.link { border: 0; background: none; color: var(--primary); font-weight: 700; padding: 6px 0; text-decoration: underline; }
+
+/* ============================================================
+   واکنش‌گرایی کامل (موبایل ← تبلت ← دسکتاپ)
+   ============================================================ */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { overflow-x: hidden; font-size: 16px; }
+img, svg { max-width: 100%; }
+.item > div, .recipe, .slot > div, .zone, .zone-col { min-width: 0; }
+.item-title h3, .note, .slot strong, .slot small, .lp-t { overflow-wrap: anywhere; }
+.item-title { flex-wrap: wrap; }
+.stat b { font-size: clamp(1.35rem, 6vw, 1.8rem); }
+input, select, textarea { font-size: 16px; min-height: 46px; }
+.sheet .btn-row.end {
+  position: sticky; bottom: 0; background: var(--surface);
+  padding: 10px 0 max(12px, env(safe-area-inset-bottom)); margin-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.sheet { padding-bottom: 0; max-height: 94vh; max-height: 94dvh; }
+.btn, .item-actions button, .seg button { min-height: 44px; }
+
+/* موبایل (مثل Poco X3 با حدود ۳۹۳ پیکسل عرض) */
+@media (max-width: 639px) {
+  .container { padding: 12px; }
+  .toolbar { grid-template-columns: 1fr 1fr; }
+  .toolbar #fCat { grid-column: 1 / -1; }
+  .item-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .item-actions button { font-size: .88rem; padding: 8px 6px; }
+  .sheet { border-radius: 26px 26px 0 0; padding-inline: 14px; }
+  .nav-btn { font-size: .8rem; }
+  .seg button { font-size: .88rem; }
+  .btn-row .btn { flex: 1 1 auto; }
+  .recipe, .panel, .zone { padding: 12px; }
+}
+
+/* گوشی‌های باریک‌تر (≤ ۳۶۰) */
+@media (max-width: 360px) {
+  .container { padding: 10px; }
+  .item { padding: 11px; gap: 10px; }
+  .item-ico { width: 44px; height: 44px; font-size: 1.45rem; }
+  .brand p { display: none; }
+  .row3 { grid-template-columns: 1fr 1.5fr 1.1fr; gap: 6px; }
+  .lp-z { font-size: .7rem; padding: 2px 6px; }
+  .summary { gap: 6px; }
+}
+
+/* حالت افقی گوشی: ارتفاع کم */
+@media (max-height: 480px) and (orientation: landscape) {
+  .sheet { max-height: 100vh; max-height: 100dvh; border-radius: 0; }
+  :root { --nav-h: 52px; }
+}
+
+/* صفحه‌های خیلی بزرگ */
+@media (min-width: 1280px) {
+  .container { max-width: 1200px; }
+  .grid { grid-template-columns: repeat(3, 1fr); }
+}

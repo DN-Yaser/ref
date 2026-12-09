@@ -294,8 +294,6 @@
 
   function initForm() {
     // جایگاه‌ها
-    $('#fLoc').innerHTML = ['fridge', 'freezer'].map((z) =>
-      `<optgroup label="${ZONE_NAMES[z]}">${LOCATIONS.filter((l) => l.zone === z).map((l) => `<option value="${l.id}">${l.name} — ${l.sub}</option>`).join('')}</optgroup>`).join('');
     $('#fItemCat').innerHTML = Object.entries(CATS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
     $('#fUnit').innerHTML = UNITS.map((u) => `<option>${u}</option>`).join('');
     // تاریخ شمسی
@@ -334,10 +332,76 @@
   [dSel, mSel, ySel].forEach((s) => s.addEventListener('change', () => { dateTouched = true; updateDateHint(); }));
   function updateDateHint() {
     const d = daysLeft(getDateSel());
-    $('#dateHint').textContent = d < 0 ? `این تاریخ ${fa(-d)} روز پیش گذشته است` : d === 0 ? 'امروز منقضی می‌شود' : `${fa(d)} روز دیگر`;
+    let t = d < 0 ? `این تاریخ ${fa(-d)} روز پیش گذشته است` : d === 0 ? 'امروز منقضی می‌شود' : `${fa(d)} روز دیگر`;
+    if (selectedFood) {
+      const s = suggestedDays();
+      t += dateTouched
+        ? ` • تاریخ را خودتان تغییر داده‌اید (پیشنهاد استاندارد: ${fa(s.days)} روز)`
+        : ` • بر اساس ماندگاری استاندارد در ${ZONE_NAMES[zoneOfSelectedLoc()]}: ${fa(s.days)} روز`;
+    }
+    $('#dateHint').textContent = t;
+    $('#dateReset').hidden = !(selectedFood && dateTouched);
   }
+  $('#dateReset').onclick = () => { dateTouched = false; updateExpiry(); };
 
   function zoneOfSelectedLoc() { return (LOC[$('#fLoc').value] || {}).zone || 'fridge'; }
+
+  /* جایگاه‌های مناسب یک ماده (در یخچال و در صورت امکان فریزر) */
+  function recommendedLocs(f) {
+    const out = [f.loc];
+    const other = LOC[f.loc].zone === 'fridge' ? 'freezer' : 'fridge';
+    const okOther = other === 'freezer' ? f.zd != null : f.fd != null;
+    if (okOther) {
+      const id = f.loc2 && LOC[f.loc2] && LOC[f.loc2].zone === other ? f.loc2 : DEFAULT_LOC[other][f.cat];
+      if (id && !out.includes(id)) out.push(id);
+    }
+    return out;
+  }
+
+  function renderLocPicker() {
+    const cur = $('#fLoc').value;
+    const f = selectedFood;
+    const rec = f ? recommendedLocs(f) : [];
+    const daysOf = (l) => {
+      if (!f) return '';
+      const v = l.zone === 'fridge' ? f.fd : f.zd;
+      return v != null ? `${fa(v)} روز` : '';
+    };
+    const opt = (l, kind) => `
+      <button type="button" class="lp ${kind} ${l.id === cur ? 'sel' : ''}" data-lp="${l.id}" role="radio" aria-checked="${l.id === cur}">
+        <span class="lp-ck">${l.id === cur ? '✓' : ''}</span>
+        <span class="lp-t"><strong>${esc(l.name)}</strong><small>${esc(l.sub)}</small></span>
+        <span class="lp-z">${l.zone === 'fridge' ? '❄️ یخچال' : '🧊 فریزر'}${kind === 'rec' && daysOf(l) ? ' • ' + daysOf(l) : ''}</span>
+      </button>`;
+    let html = '';
+    if (!f) {
+      html += `<div class="lp-title">با نوشتن نام ماده، جایگاه‌های مناسب آن بالای لیست می‌آیند.</div>`;
+      ['fridge', 'freezer'].forEach((z) => {
+        html += `<div class="lp-title">${z === 'fridge' ? '❄️ یخچال' : '🧊 فریزر'}</div>`;
+        html += LOCATIONS.filter((l) => l.zone === z).map((l) => opt(l, 'plain')).join('');
+      });
+    } else {
+      html += `<div class="lp-title rec">✨ جایگاه‌های پیشنهادی برای «${esc(f.name)}»</div>`;
+      html += rec.map((id) => opt(LOC[id], 'rec')).join('');
+      html += `<div class="lp-title">سایر جایگاه‌ها (قابل انتخاب)</div>`;
+      html += LOCATIONS.filter((l) => !rec.includes(l.id)).map((l) => opt(l, 'dim')).join('');
+    }
+    $('#locPicker').innerHTML = html;
+  }
+
+  function chooseLoc(id) {
+    const prevZone = ($('#fLoc').value && LOC[$('#fLoc').value]) ? LOC[$('#fLoc').value].zone : null;
+    $('#fLoc').value = id;
+    renderLocPicker();
+    if (prevZone !== LOC[id].zone) dateTouched = false; // ماندگاری در یخچال و فریزر فرق دارد
+    renderInfo();
+    updateExpiry();
+    updateDateHint();
+  }
+  $('#locPicker').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-lp]');
+    if (b) chooseLoc(b.dataset.lp);
+  });
 
   function suggestedDays() {
     const zone = zoneOfSelectedLoc();
@@ -372,7 +436,7 @@
     box.hidden = false;
     box.innerHTML = `
       <p>📦 <b>روش اصولی نگهداری:</b> ${esc(f.how)}</p>
-      <p>📍 <b>جایگاه پیشنهادی:</b> ${esc(LOC[f.loc].name)} (${ZONE_NAMES[LOC[f.loc].zone]}) — ${esc(LOC[f.loc].sub)}</p>
+      <p>📍 <b>جایگاه پیشنهادی:</b> ${recommendedLocs(f).map((id) => `${esc(LOC[id].name)} (${ZONE_NAMES[LOC[id].zone]})`).join(' یا ')}</p>
       <p>⏳ <b>ماندگاری استاندارد:</b> یخچال: ${dayFmt(f.fd)} | فریزر: ${dayFmt(f.zd)}${f.rd ? ` | بیرون از یخچال: حدود ${fa(f.rd)} روز` : ''}</p>
       ${f.warn ? `<div class="warn-line">${esc(f.warn)}</div>` : ''}
       ${bad ? `<div class="bad-line">${bad}</div>` : ''}`;
@@ -384,6 +448,8 @@
     $('#fItemCat').value = food.cat;
     if (setLoc) $('#fLoc').value = food.loc;
     $('#suggest').hidden = true;
+    dateTouched = false;
+    renderLocPicker();
     renderInfo();
     updateExpiry();
   }
@@ -410,7 +476,10 @@
       $('#infoBox').hidden = true;
       updateExpiry();
     }
+    renderLocPicker();
+    updateDateHint();
     $('#itemModal').hidden = false;
+    $('.sheet', $('#itemModal')).scrollTop = 0;
     if (!it) setTimeout(() => $('#fName').focus(), 80);
   }
   $('#addBtn').onclick = () => openItemModal(null, view === 'map' ? null : null);
@@ -424,7 +493,7 @@
   }
   $('#fName').addEventListener('input', (e) => {
     const v = e.target.value;
-    if (selectedFood && norm(v) !== norm(selectedFood.name)) { selectedFood = null; renderInfo(); }
+    if (selectedFood && norm(v) !== norm(selectedFood.name)) { selectedFood = null; renderInfo(); renderLocPicker(); updateDateHint(); }
     const list = matches(v);
     const box = $('#suggest');
     if (!list.length) { box.hidden = true; return; }
@@ -446,13 +515,17 @@
       $('#suggest').hidden = true;
     }, 150);
   });
-  $('#fLoc').addEventListener('change', () => { renderInfo(); updateExpiry(); });
 
   $('#itemForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const name = $('#fName').value.trim();
     if (!name) return;
     if (!selectedFood) { const ex = FOODS.find((f) => norm(f.name) === norm(name)); if (ex) selectedFood = ex; }
+    if (!$('#fLoc').value) {
+      toast('لطفاً جایگاه را انتخاب کنید');
+      $('#locField').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
     const qty = parseFloat($('#fQty').value);
     if (!(qty > 0)) return toast('مقدار باید بیشتر از صفر باشد');
     const data = {

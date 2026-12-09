@@ -120,15 +120,10 @@
 
       <div id="infoBox" class="info" hidden></div>
 
-      <div class="row2">
-        <label class="field">
-          <span>جایگاه</span>
-          <select id="fLoc"></select>
-        </label>
-        <label class="field">
-          <span>دسته‌بندی</span>
-          <select id="fItemCat"></select>
-        </label>
+      <div class="field" id="locField">
+        <span>جایگاه در یخچال / فریزر</span>
+        <input type="hidden" id="fLoc">
+        <div id="locPicker" class="locpick" role="radiogroup"></div>
       </div>
 
       <div class="row2">
@@ -142,6 +137,11 @@
         </label>
       </div>
 
+      <label class="field">
+        <span>دسته‌بندی</span>
+        <select id="fItemCat"></select>
+      </label>
+
       <div class="field">
         <span>تاریخ انقضا (شمسی)</span>
         <div class="row3">
@@ -150,6 +150,7 @@
           <select id="ySel" aria-label="سال"></select>
         </div>
         <small class="muted" id="dateHint"></small>
+        <button type="button" class="link" id="dateReset" hidden>↺ بازگشت به تاریخ پیشنهادی</button>
       </div>
 
       <label class="field">
