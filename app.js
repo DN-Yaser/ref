@@ -1,0 +1,639 @@
+/* ============================================================
+   app.js — منطق برنامه یخچال‌یار
+   ============================================================ */
+'use strict';
+(function () {
+
+  /* ---------- ابزارهای کوچک ---------- */
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const FOOD = Object.fromEntries(FOODS.map((f) => [f.id, f]));
+  const LOC = Object.fromEntries(LOCATIONS.map((l) => [l.id, l]));
+  const fa = (s) => String(s).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]).replace(/\./g, '٫');
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const norm = (s) => String(s || '').replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/[\u200c\s]+/g, ' ').trim().toLowerCase();
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const UNITS = ['عدد', 'بسته', 'گرم', 'کیلوگرم', 'لیتر', 'میلی‌لیتر', 'قوطی', 'تکه', 'پرس', 'ظرف'];
+
+  /* ---------- وضعیت و ذخیره‌سازی ---------- */
+  const KEY = 'yakhchalYar.v1';
+  let state = { items: [], theme: 'auto' };
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) state = Object.assign(state, JSON.parse(raw));
+  } catch (e) { /* ignore */ }
+  const save = () => {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); }
+    catch (e) { toast('ذخیره‌سازی در مرورگر ناموفق بود'); }
+  };
+
+  const filters = { q: '', cat: '', status: '', zone: '' };
+  let view = 'list';
+  let tab = 'home';
+  let currentLoc = null;   // جایگاهِ بازِ مودال
+  let editingId = null;
+  let selectedFood = null;
+  let dateTouched = false;
+
+  /* ---------- تاریخ ---------- */
+  const pad = (n) => String(n).padStart(2, '0');
+  const toISO = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const parseISO = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+  const today = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+  const addDays = (d, n) => { const r = new Date(d); r.setDate(r.getDate() + n); return r; };
+  const daysLeft = (iso) => Math.round((parseISO(iso) - today()) / 864e5);
+  const fmtJ = (iso) => {
+    const d = parseISO(iso);
+    const [jy, jm, jd] = gregorianToJalali(d.getFullYear(), d.getMonth() + 1, d.getDate());
+    return `${fa(jd)} ${JMONTHS[jm - 1]} ${fa(jy)}`;
+  };
+  const statusOf = (it) => {
+    const d = daysLeft(it.expiry);
+    return d < 0 ? 'expired' : d < 3 ? 'soon' : 'fresh';
+  };
+  const dayText = (d) => d < 0 ? `${fa(-d)} روز گذشته` : d === 0 ? 'امروز آخرین روز' : `${fa(d)} روز مانده`;
+
+  /* ---------- پیام کوتاه ---------- */
+  let toastTimer;
+  function toast(msg, actionLabel, fn) {
+    const t = $('#toast');
+    t.innerHTML = `<span>${esc(msg)}</span>${actionLabel ? `<button type="button">${esc(actionLabel)}</button>` : ''}`;
+    t.hidden = false;
+    if (actionLabel) $('button', t).onclick = () => { fn && fn(); t.hidden = true; };
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, actionLabel ? 6000 : 3000);
+  }
+
+  /* ---------- تم ---------- */
+  function applyTheme() {
+    const dark = state.theme === 'dark' || (state.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    $('#themeMeta').content = dark ? '#0a1a1d' : '#0f9d94';
+    $('#themeBtn').textContent = dark ? '☀️' : '🌙';
+  }
+  $('#themeBtn').onclick = () => {
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    state.theme = dark ? 'light' : 'dark';
+    save(); applyTheme();
+  };
+
+  /* ---------- ناوبری ---------- */
+  function setTab(t) {
+    tab = t;
+    $$('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === t));
+    ['home', 'cook', 'backup'].forEach((v) => { $('#view-' + v).hidden = v !== t; });
+    $('#addBtn').hidden = t === 'backup';
+    if (t === 'cook') renderCook();
+    window.scrollTo({ top: 0 });
+  }
+  $$('.nav-btn').forEach((b) => b.onclick = () => setTab(b.dataset.tab));
+
+  $$('#viewSeg button').forEach((b) => b.onclick = () => {
+    view = b.dataset.view;
+    $$('#viewSeg button').forEach((x) => x.classList.toggle('active', x === b));
+    renderHome();
+  });
+
+  /* ---------- فیلترها ---------- */
+  $('#fCat').insertAdjacentHTML('beforeend', Object.entries(CATS).map(([k, v]) => `<option value="${k}">${v}</option>`).join(''));
+  $('#fQ').oninput = (e) => { filters.q = e.target.value; renderHome(); };
+  $('#fCat').onchange = (e) => { filters.cat = e.target.value; renderHome(); };
+  $('#fStatus').onchange = (e) => { filters.status = e.target.value; renderHome(); };
+  $('#fZone').onchange = (e) => { filters.zone = e.target.value; renderHome(); };
+
+  function filtered() {
+    const q = norm(filters.q);
+    return state.items.filter((it) => {
+      if (q && !norm(it.name).includes(q) && !norm(CATS[it.cat] || '').includes(q)) return false;
+      if (filters.cat && it.cat !== filters.cat) return false;
+      if (filters.zone && (LOC[it.loc] || {}).zone !== filters.zone) return false;
+      if (filters.status && statusOf(it) !== filters.status) return false;
+      return true;
+    }).sort((a, b) => daysLeft(a.expiry) - daysLeft(b.expiry));
+  }
+
+  /* ---------- نمایش: خلاصه ---------- */
+  function renderSummary() {
+    const total = state.items.length;
+    const soon = state.items.filter((i) => statusOf(i) === 'soon').length;
+    const exp = state.items.filter((i) => statusOf(i) === 'expired').length;
+    $('#summary').innerHTML = `
+      <div class="stat total"><b>${fa(total)}</b><small>کل اقلام</small></div>
+      <div class="stat soon"><b>${fa(soon)}</b><small>در آستانه انقضا</small></div>
+      <div class="stat expired"><b>${fa(exp)}</b><small>منقضی‌شده</small></div>`;
+  }
+
+  /* ---------- نمایش: کارت ماده ---------- */
+  function cardHTML(it) {
+    const st = statusOf(it);
+    const d = daysLeft(it.expiry);
+    const loc = LOC[it.loc] || { name: 'نامشخص', zone: 'fridge' };
+    const isFridge = loc.zone === 'fridge';
+    return `
+    <article class="item ${st}" data-id="${it.id}">
+      <div class="item-ico">${CAT_ICON[it.cat] || '🍽️'}</div>
+      <div>
+        <div class="item-title"><h3>${esc(it.name)}</h3><span class="badge ${st}">${dayText(d)}</span></div>
+        <div class="item-meta"><span>${fa(it.qty)} ${esc(it.unit)}</span><span>•</span><span>${isFridge ? '❄️ یخچال' : '🧊 فریزر'} — ${esc(loc.name)}</span></div>
+        <div class="item-meta small">انقضا: ${fmtJ(it.expiry)}</div>
+        ${it.note ? `<div class="note">📝 ${esc(it.note)}</div>` : ''}
+      </div>
+      <div class="item-actions">
+        <button data-act="dec" aria-label="کاهش مقدار">➖ کاهش</button>
+        <button data-act="move">${isFridge ? '🧊 به فریزر' : '❄️ به یخچال'}</button>
+        <button data-act="edit">✏️ ویرایش</button>
+        <button class="primary" data-act="eat">✅ مصرف شد</button>
+      </div>
+    </article>`;
+  }
+
+  const emptyHTML = (msg) => `<div class="empty"><b>🧺</b>${msg}</div>`;
+
+  function renderList() {
+    const list = filtered();
+    $('#listView').innerHTML = list.length
+      ? list.map(cardHTML).join('')
+      : emptyHTML(state.items.length ? 'موردی با این فیلتر پیدا نشد.' : 'هنوز چیزی ثبت نکرده‌اید.<br>با دکمه ＋ اولین ماده را اضافه کنید یا از تب «پشتیبان» داده نمونه بسازید.');
+  }
+
+  /* ---------- نمایش: نقشه ---------- */
+  function slotHTML(id) {
+    const l = LOC[id];
+    const its = state.items.filter((i) => i.loc === id);
+    let cls = its.length ? 'has' : '';
+    if (its.some((i) => statusOf(i) === 'soon')) cls = 'soon';
+    if (its.some((i) => statusOf(i) === 'expired')) cls = 'expired';
+    return `<button class="slot ${cls}" data-loc="${id}">
+      <div><strong>${esc(l.name)}</strong><small>${esc(l.sub)}</small></div>
+      <span class="count">${fa(its.length)}</span></button>`;
+  }
+  function renderMap() {
+    const ids = (zone, grp) => LOCATIONS.filter((l) => l.zone === zone && (!grp || l.grp === grp)).map((l) => l.id);
+    const fridgeBody = ['fr_sh5', 'fr_sh4', 'fr_sh3', 'fr_sh2', 'fr_sh1', 'fr_dr1', 'fr_dr2'];
+    $('#mapView').innerHTML = `
+      <div class="zones">
+        <div class="zone fridge">
+          <h2>❄️ یخچال (۱۲ جایگاه)</h2>
+          <div class="zone-cols">
+            <div class="zone-col"><h4>طبقات و کشوها</h4><div class="slots">${fridgeBody.map(slotHTML).join('')}</div></div>
+            <div class="zone-col"><h4>در یخچال</h4><div class="slots">${ids('fridge', 'door').map(slotHTML).join('')}</div></div>
+          </div>
+        </div>
+        <div class="zone freezer">
+          <h2>🧊 فریزر (۷ جایگاه)</h2>
+          <div class="zone-cols">
+            <div class="zone-col"><h4>در فریزر</h4><div class="slots">${ids('freezer', 'door').map(slotHTML).join('')}</div></div>
+            <div class="zone-col"><h4>کشوها</h4><div class="slots">${ids('freezer', 'drawer').map(slotHTML).join('')}</div></div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function renderHome() {
+    renderSummary();
+    const isList = view === 'list';
+    $('#listView').hidden = !isList;
+    $('#mapView').hidden = isList;
+    $('.toolbar').hidden = false;
+    if (isList) renderList(); else renderMap();
+    if (currentLoc) renderLocModal();
+  }
+
+  /* ---------- مودال محتویات جایگاه ---------- */
+  function openLoc(id) {
+    currentLoc = id;
+    renderLocModal();
+    $('#locModal').hidden = false;
+  }
+  function renderLocModal() {
+    const l = LOC[currentLoc];
+    if (!l) return;
+    $('#locTitle').textContent = `${ZONE_NAMES[l.zone]} — ${l.name}`;
+    $('#locSub').textContent = l.sub;
+    const its = state.items.filter((i) => i.loc === currentLoc).sort((a, b) => daysLeft(a.expiry) - daysLeft(b.expiry));
+    $('#locBody').innerHTML = its.length ? its.map(cardHTML).join('') : emptyHTML('این جایگاه خالی است.');
+  }
+  $('#locAddBtn').onclick = () => { const id = currentLoc; closeModals(); openItemModal(null, id); };
+
+  function closeModals() {
+    $('#itemModal').hidden = true;
+    $('#locModal').hidden = true;
+    currentLoc = null;
+    $('#suggest').hidden = true;
+  }
+  $$('[data-close]').forEach((b) => b.onclick = closeModals);
+  $$('.modal').forEach((m) => m.addEventListener('mousedown', (e) => { if (e.target === m) closeModals(); }));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModals(); });
+
+  /* ---------- اکشن‌های کارت (event delegation) ---------- */
+  document.addEventListener('click', (e) => {
+    const slot = e.target.closest('[data-loc]');
+    if (slot) return openLoc(slot.dataset.loc);
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const card = btn.closest('.item');
+    const it = state.items.find((i) => i.id === card.dataset.id);
+    if (!it) return;
+    const act = btn.dataset.act;
+    if (act === 'eat') eatItem(it);
+    else if (act === 'dec') decItem(it);
+    else if (act === 'move') moveItem(it);
+    else if (act === 'edit') { closeModals(); openItemModal(it); }
+  });
+
+  function removeItem(it, msg) {
+    const idx = state.items.findIndex((i) => i.id === it.id);
+    const backup = JSON.parse(JSON.stringify(it));
+    state.items.splice(idx, 1);
+    save(); refresh();
+    toast(msg, 'بازگردانی', () => { state.items.push(backup); save(); refresh(); });
+  }
+  const eatItem = (it) => removeItem(it, `«${it.name}» مصرف شد و از موجودی حذف شد`);
+
+  function decItem(it) {
+    const step = ['گرم', 'میلی‌لیتر'].includes(it.unit) ? 100 : ['کیلوگرم', 'لیتر'].includes(it.unit) ? 0.5 : 1;
+    const q = Math.round((it.qty - step) * 100) / 100;
+    if (q <= 0) return removeItem(it, `«${it.name}» تمام شد و حذف شد`);
+    it.qty = q;
+    save(); refresh();
+  }
+
+  function defaultLocFor(cat, zone, food) {
+    if (food) {
+      if (LOC[food.loc] && LOC[food.loc].zone === zone) return food.loc;
+      if (food.loc2 && LOC[food.loc2] && LOC[food.loc2].zone === zone) return food.loc2;
+    }
+    return DEFAULT_LOC[zone][cat] || (zone === 'fridge' ? 'fr_sh2' : 'fz_dr2');
+  }
+
+  function moveItem(it) {
+    const from = (LOC[it.loc] || {}).zone || 'fridge';
+    const to = from === 'fridge' ? 'freezer' : 'fridge';
+    const food = FOOD[it.foodId] || null;
+    let days;
+    if (to === 'freezer') {
+      days = food ? food.zd : 90;
+      if (days == null) return toast(`«${it.name}» برای انجماد مناسب نیست`);
+    } else {
+      days = food && food.fd != null ? food.fd : 2;
+      if (it.cat === 'meat') days = Math.min(days, 2); // مواد یخ‌گشایی‌شده زودتر مصرف شوند
+    }
+    it.loc = defaultLocFor(it.cat, to, food);
+    it.expiry = toISO(addDays(today(), days));
+    save(); refresh();
+    toast(`«${it.name}» به ${ZONE_NAMES[to]} منتقل شد — انقضای جدید: ${fmtJ(it.expiry)}`);
+  }
+
+  function refresh() {
+    renderHome();
+    if (tab === 'cook') renderCook();
+  }
+
+  /* ---------- فرم افزودن / ویرایش ---------- */
+  const dSel = $('#dSel'), mSel = $('#mSel'), ySel = $('#ySel');
+
+  function initForm() {
+    // جایگاه‌ها
+    $('#fLoc').innerHTML = ['fridge', 'freezer'].map((z) =>
+      `<optgroup label="${ZONE_NAMES[z]}">${LOCATIONS.filter((l) => l.zone === z).map((l) => `<option value="${l.id}">${l.name} — ${l.sub}</option>`).join('')}</optgroup>`).join('');
+    $('#fItemCat').innerHTML = Object.entries(CATS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+    $('#fUnit').innerHTML = UNITS.map((u) => `<option>${u}</option>`).join('');
+    // تاریخ شمسی
+    const [jy] = gregorianToJalali(...ymd(today()));
+    ySel.innerHTML = Array.from({ length: 9 }, (_, i) => jy - 1 + i).map((y) => `<option value="${y}">${fa(y)}</option>`).join('');
+    mSel.innerHTML = JMONTHS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('');
+    dSel.innerHTML = Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}">${fa(i + 1)}</option>`).join('');
+  }
+  const ymd = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate()];
+
+  function setDateSel(iso) {
+    const [gy, gm, gd] = ymd(parseISO(iso));
+    const [jy, jm, jd] = gregorianToJalali(gy, gm, gd);
+    if (![...ySel.options].some((o) => +o.value === jy)) {
+      ySel.insertAdjacentHTML('beforeend', `<option value="${jy}">${fa(jy)}</option>`);
+    }
+    ySel.value = jy; mSel.value = jm; dSel.value = jd;
+  }
+  function getDateSel() {
+    const jy = +ySel.value, jm = +mSel.value;
+    let jd = +dSel.value;
+    let g = jalaliToGregorian(jy, jm, jd);
+    const back = gregorianToJalali(...g);
+    if (back[1] !== jm || back[2] !== jd) { // روز نامعتبر (مثلاً ۳۱ شهریور یا ۳۰ اسفند سال کبیسه‌نشده)
+      jd = Math.min(jd, jm <= 6 ? 31 : 30);
+      while (jd > 28) {
+        g = jalaliToGregorian(jy, jm, jd);
+        const b = gregorianToJalali(...g);
+        if (b[1] === jm && b[2] === jd) break;
+        jd--;
+      }
+      g = jalaliToGregorian(jy, jm, jd);
+    }
+    return `${g[0]}-${pad(g[1])}-${pad(g[2])}`;
+  }
+  [dSel, mSel, ySel].forEach((s) => s.addEventListener('change', () => { dateTouched = true; updateDateHint(); }));
+  function updateDateHint() {
+    const d = daysLeft(getDateSel());
+    $('#dateHint').textContent = d < 0 ? `این تاریخ ${fa(-d)} روز پیش گذشته است` : d === 0 ? 'امروز منقضی می‌شود' : `${fa(d)} روز دیگر`;
+  }
+
+  function zoneOfSelectedLoc() { return (LOC[$('#fLoc').value] || {}).zone || 'fridge'; }
+
+  function suggestedDays() {
+    const zone = zoneOfSelectedLoc();
+    const f = selectedFood;
+    if (!f) return { days: 7, exact: false };
+    const v = zone === 'fridge' ? f.fd : f.zd;
+    if (v != null) return { days: v, exact: true };
+    return { days: f.rd != null ? f.rd : 7, exact: false };
+  }
+
+  function updateExpiry() {
+    if (dateTouched) return;
+    const { days } = suggestedDays();
+    setDateSel(toISO(addDays(today(), days)));
+    updateDateHint();
+  }
+
+  function renderInfo() {
+    const box = $('#infoBox');
+    const f = selectedFood;
+    if (!f) {
+      const name = $('#fName').value.trim();
+      box.hidden = !name;
+      if (name) box.innerHTML = '<p>این ماده در دانش‌نامه نیست؛ دسته، جایگاه و تاریخ انقضا را خودتان تنظیم کنید.</p>';
+      return;
+    }
+    const zone = zoneOfSelectedLoc();
+    const dayFmt = (v) => v == null ? 'مناسب نیست' : `${fa(v)} روز`;
+    let bad = '';
+    if (zone === 'fridge' && f.fd == null) bad = '⛔ این ماده برای نگهداری در یخچال مناسب نیست.';
+    if (zone === 'freezer' && f.zd == null) bad = '⛔ این ماده را فریز نکنید.';
+    box.hidden = false;
+    box.innerHTML = `
+      <p>📦 <b>روش اصولی نگهداری:</b> ${esc(f.how)}</p>
+      <p>📍 <b>جایگاه پیشنهادی:</b> ${esc(LOC[f.loc].name)} (${ZONE_NAMES[LOC[f.loc].zone]}) — ${esc(LOC[f.loc].sub)}</p>
+      <p>⏳ <b>ماندگاری استاندارد:</b> یخچال: ${dayFmt(f.fd)} | فریزر: ${dayFmt(f.zd)}${f.rd ? ` | بیرون از یخچال: حدود ${fa(f.rd)} روز` : ''}</p>
+      ${f.warn ? `<div class="warn-line">${esc(f.warn)}</div>` : ''}
+      ${bad ? `<div class="bad-line">${bad}</div>` : ''}`;
+  }
+
+  function applyFood(food, setLoc = true) {
+    selectedFood = food;
+    $('#fName').value = food.name;
+    $('#fItemCat').value = food.cat;
+    if (setLoc) $('#fLoc').value = food.loc;
+    $('#suggest').hidden = true;
+    renderInfo();
+    updateExpiry();
+  }
+
+  function openItemModal(it, presetLoc) {
+    editingId = it ? it.id : null;
+    $('#itemModalTitle').textContent = it ? 'ویرایش ماده غذایی' : 'افزودن ماده غذایی';
+    $('#itemForm').reset();
+    dateTouched = !!it;
+    selectedFood = null;
+    if (it) {
+      $('#fName').value = it.name;
+      $('#fItemCat').value = it.cat;
+      $('#fLoc').value = it.loc;
+      $('#fQty').value = it.qty;
+      $('#fUnit').value = it.unit;
+      $('#fNote').value = it.note || '';
+      selectedFood = FOOD[it.foodId] || null;
+      setDateSel(it.expiry);
+      updateDateHint();
+      renderInfo();
+    } else {
+      if (presetLoc) $('#fLoc').value = presetLoc;
+      $('#infoBox').hidden = true;
+      updateExpiry();
+    }
+    $('#itemModal').hidden = false;
+    if (!it) setTimeout(() => $('#fName').focus(), 80);
+  }
+  $('#addBtn').onclick = () => openItemModal(null, view === 'map' ? null : null);
+
+  /* جستجوی پیشنهادی نام */
+  function matches(q) {
+    q = norm(q);
+    if (!q) return [];
+    return FOODS.filter((f) => norm(f.name).includes(q) || norm(CATS[f.cat]).includes(q))
+      .sort((a, b) => (norm(a.name).startsWith(q) ? 0 : 1) - (norm(b.name).startsWith(q) ? 0 : 1)).slice(0, 8);
+  }
+  $('#fName').addEventListener('input', (e) => {
+    const v = e.target.value;
+    if (selectedFood && norm(v) !== norm(selectedFood.name)) { selectedFood = null; renderInfo(); }
+    const list = matches(v);
+    const box = $('#suggest');
+    if (!list.length) { box.hidden = true; return; }
+    box.innerHTML = list.map((f) => `<button type="button" data-food="${f.id}"><span>${CAT_ICON[f.cat]} ${esc(f.name)}</span><small>${esc(CATS[f.cat])}</small></button>`).join('');
+    box.hidden = false;
+  });
+  $('#suggest').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-food]');
+    if (b) applyFood(FOOD[b.dataset.food]);
+  });
+  $('#fName').addEventListener('blur', () => {
+    setTimeout(() => {
+      const q = norm($('#fName').value);
+      if (!selectedFood && q) {
+        const exact = FOODS.find((f) => norm(f.name) === q);
+        if (exact) applyFood(exact);
+        else renderInfo();
+      }
+      $('#suggest').hidden = true;
+    }, 150);
+  });
+  $('#fLoc').addEventListener('change', () => { renderInfo(); updateExpiry(); });
+
+  $('#itemForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = $('#fName').value.trim();
+    if (!name) return;
+    if (!selectedFood) { const ex = FOODS.find((f) => norm(f.name) === norm(name)); if (ex) selectedFood = ex; }
+    const qty = parseFloat($('#fQty').value);
+    if (!(qty > 0)) return toast('مقدار باید بیشتر از صفر باشد');
+    const data = {
+      foodId: selectedFood ? selectedFood.id : null,
+      name,
+      cat: $('#fItemCat').value,
+      loc: $('#fLoc').value,
+      qty,
+      unit: $('#fUnit').value,
+      note: $('#fNote').value.trim(),
+      expiry: getDateSel()
+    };
+    if (editingId) {
+      const it = state.items.find((i) => i.id === editingId);
+      Object.assign(it, data);
+    } else {
+      state.items.push(Object.assign({ id: uid(), addedAt: toISO(today()) }, data));
+    }
+    save();
+    closeModals();
+    refresh();
+    toast(editingId ? 'تغییرات ذخیره شد' : `«${name}» اضافه شد`);
+  });
+
+  /* ---------- «چی بپزم؟» ---------- */
+  function renderCook() {
+    const box = $('#cookView');
+    if (!state.items.length) {
+      box.innerHTML = emptyHTML('برای دیدن پیشنهاد غذا، ابتدا موجودی یخچال و فریزر را ثبت کنید.');
+      return;
+    }
+    // کلیدهای موجود: id ماده یا نام. اقلام منقضی حساب نمی‌شوند.
+    const have = new Map();
+    state.items.forEach((it) => {
+      const st = statusOf(it);
+      if (st === 'expired') return;
+      [it.foodId, 'n:' + norm(it.name)].filter(Boolean).forEach((k) => {
+        const prev = have.get(k);
+        have.set(k, { soon: st === 'soon' || (prev && prev.soon) });
+      });
+    });
+    const lookup = (id) => have.get(id) || have.get('n:' + norm(FOOD[id].name));
+
+    const results = RECIPES.map((r) => {
+      let ok = 0; const ings = []; const missing = []; const soonUsed = [];
+      r.need.forEach((n) => {
+        const alts = Array.isArray(n) ? n : [n];
+        const gotIds = alts.filter((id) => lookup(id));
+        const label = alts.map((id) => FOOD[id].name).join(' / ');
+        if (gotIds.length) {
+          ok++;
+          const soon = gotIds.some((id) => lookup(id).soon);
+          if (soon) soonUsed.push(gotIds.filter((id) => lookup(id).soon).map((id) => FOOD[id].name).join(' / '));
+          ings.push({ label: soon ? label : FOOD[gotIds[0]].name, st: soon ? 'soon' : 'ok' });
+        } else {
+          missing.push(label);
+          ings.push({ label, st: 'miss' });
+        }
+      });
+      const pct = Math.round((ok / r.need.length) * 100);
+      return { r, pct, ings, missing, soonUsed, special: soonUsed.length > 0 && missing.length <= 2 };
+    });
+
+    const byScore = (a, b) => (b.soonUsed.length - a.soonUsed.length) || (b.pct - a.pct) || (a.missing.length - b.missing.length);
+    const special = results.filter((x) => x.special).sort(byScore);
+    const rest = results.filter((x) => !x.special);
+    const ready = rest.filter((x) => x.missing.length === 0).sort(byScore);
+    const near = rest.filter((x) => x.missing.length >= 1 && x.missing.length <= 2).sort((a, b) => (b.pct - a.pct) || (a.missing.length - b.missing.length));
+    const far = rest.filter((x) => x.missing.length > 2 && x.pct >= 30).sort((a, b) => b.pct - a.pct);
+
+    const card = (x) => `
+      <article class="recipe ${x.special ? 'special' : ''}">
+        ${x.special ? `<span class="ribbon">♻️ پیشنهاد ویژه برای جلوگیری از اسراف</span>` : ''}
+        <div class="r-head"><h3>${esc(x.r.name)}</h3><span class="pct">${fa(x.pct)}٪</span></div>
+        <div class="bar"><i style="width:${x.pct}%"></i></div>
+        <div class="r-meta">${esc(x.r.type)} • ⏱ ${esc(x.r.t)}</div>
+        <div class="chips">${x.ings.map((i) => `<span class="chip ${i.st === 'miss' ? 'miss' : i.st === 'soon' ? 'soon' : ''}">${i.st === 'soon' ? '⏰ ' : i.st === 'miss' ? '✕ ' : '✓ '}${esc(i.label)}</span>`).join('')}</div>
+        ${x.special ? `<p class="r-ready" style="color:var(--warn)">در حال انقضا: ${esc(x.soonUsed.join('، '))}</p>` : ''}
+        ${x.missing.length ? `<p class="r-miss">کسری: ${esc(x.missing.join('، '))}</p>` : `<p class="r-ready">✅ همه مواد موجود است — آماده پخت</p>`}
+        <p class="r-staples">اقلام پایه: ${esc(x.r.st)}</p>
+      </article>`;
+
+    const section = (title, arr, cls = '') => arr.length
+      ? `<h3 class="sec-title ${cls}">${title} <small class="muted">(${fa(arr.length)})</small></h3><div class="grid">${arr.map(card).join('')}</div>` : '';
+
+    box.innerHTML =
+      section('♻️ پیشنهاد ویژه برای جلوگیری از اسراف', special, 'special') +
+      section('✅ آماده پخت (۱۰۰٪ مواد موجود)', ready) +
+      section('🛒 فقط ۱ یا ۲ قلم کمبود دارند', near) +
+      (far.length ? `<details class="more"><summary>نمایش غذاهای با تطابق کمتر (${fa(far.length)})</summary><div class="grid">${far.map(card).join('')}</div></details>` : '') ||
+      emptyHTML('فعلاً غذایی با موجودی شما تطابق ندارد.');
+
+    if (!special.length && !ready.length && !near.length && !far.length) box.innerHTML = emptyHTML('فعلاً غذایی با موجودی شما تطابق ندارد.');
+  }
+
+  /* ---------- پشتیبان‌گیری ---------- */
+  $('#exportBtn').onclick = () => {
+    const blob = new Blob([JSON.stringify({ app: 'yakhchal-yar', version: 1, exportedAt: new Date().toISOString(), items: state.items }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `yakhchal-yar-backup-${toISO(today())}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    toast('فایل پشتیبان ساخته شد');
+  };
+  $('#importBtn').onclick = () => $('#importFile').click();
+  $('#importFile').onchange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const obj = JSON.parse(reader.result);
+        const items = Array.isArray(obj) ? obj : obj.items;
+        if (!Array.isArray(items)) throw new Error('bad');
+        const valid = items.filter((i) => i && i.name && LOC[i.loc] && /^\d{4}-\d{2}-\d{2}$/.test(i.expiry))
+          .map((i) => ({ id: i.id || uid(), foodId: i.foodId || null, name: String(i.name), cat: CATS[i.cat] ? i.cat : 'veg', loc: i.loc, qty: Number(i.qty) > 0 ? Number(i.qty) : 1, unit: i.unit || 'عدد', note: i.note || '', expiry: i.expiry, addedAt: i.addedAt || toISO(today()) }));
+        if (!valid.length) throw new Error('empty');
+        const replace = confirm(`${fa(valid.length)} قلم در فایل پیدا شد.\n\nOK = جایگزین موجودی فعلی\nCancel = افزودن به موجودی فعلی`);
+        if (replace) state.items = valid;
+        else {
+          const ids = new Set(state.items.map((i) => i.id));
+          valid.forEach((i) => { if (ids.has(i.id)) i.id = uid(); state.items.push(i); });
+        }
+        save(); refresh();
+        toast('بازیابی انجام شد');
+      } catch (err) { toast('فایل پشتیبان معتبر نیست'); }
+      e.target.value = '';
+    };
+    reader.readAsText(file);
+  };
+  $('#clearBtn').onclick = () => {
+    if (!state.items.length) return toast('موجودی خالی است');
+    if (confirm('همه اقلام ثبت‌شده پاک شود؟ (بهتر است قبلاً پشتیبان بگیرید)')) {
+      state.items = []; save(); refresh(); toast('موجودی پاک شد');
+    }
+  };
+  $('#sampleBtn').onclick = () => {
+    const mk = (foodId, qty, unit, offset, note = '') => {
+      const f = FOOD[foodId];
+      const zone = LOC[f.loc].zone;
+      return { id: uid(), foodId, name: f.name, cat: f.cat, loc: f.loc, qty, unit, note, expiry: toISO(addDays(today(), offset)), addedAt: toISO(today()) };
+    };
+    state.items.push(
+      mk('tomato', 6, 'عدد', 2), mk('onion', 4, 'عدد', 30), mk('potato', 1, 'کیلوگرم', 40),
+      mk('egg', 12, 'عدد', 15), mk('yogurt', 2, 'ظرف', 1, 'ماست محلی'), mk('chicken', 1, 'بسته', 1),
+      mk('herbs_stew', 500, 'گرم', 5), mk('red_meat', 500, 'گرم', 90), mk('minced', 500, 'گرم', 60),
+      mk('cucumber', 4, 'عدد', -1), mk('lemon', 5, 'عدد', 12), mk('pizza_cheese', 1, 'بسته', 40),
+      mk('milk', 1, 'لیتر', 2), mk('walnut', 200, 'گرم', 120), mk('garlic', 1, 'بسته', 100), mk('carrot', 4, 'عدد', 14)
+    );
+    save(); refresh(); toast('داده نمونه اضافه شد');
+  };
+
+  /* ---------- نصب PWA ---------- */
+  let deferredPrompt = null;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    $('#installBtn').hidden = false;
+  });
+  $('#installBtn').onclick = async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    $('#installBtn').hidden = true;
+  };
+
+  /* ---------- راه‌اندازی ---------- */
+  initForm();
+  applyTheme();
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (state.theme === 'auto') applyTheme(); });
+  renderHome();
+  setTab('home');
+
+  // به‌روزرسانی رنگ‌ها بعد از نیمه‌شب یا بازگشت به برنامه
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./service-worker.js').catch(() => { /* ignore */ });
+    });
+  }
+})();
