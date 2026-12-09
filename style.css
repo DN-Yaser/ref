@@ -432,3 +432,23 @@ input, select, textarea { font-size: 16px; min-height: 46px; }
   .container { max-width: 1200px; }
   .grid { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* ---------- منوی کشویی جایگاه ---------- */
+.loc-trigger {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: start;
+  min-height: 56px; padding: 8px 14px; border-radius: 16px;
+  border: 1.5px solid var(--border); background: var(--surface);
+}
+.loc-trigger[aria-expanded="true"] { border-color: var(--primary); }
+.lt-main { flex: 1; min-width: 0; }
+.lt-main strong { display: block; font-size: .95rem; overflow-wrap: anywhere; }
+.lt-main small { display: block; color: var(--muted); font-size: .76rem; line-height: 1.4; overflow-wrap: anywhere; }
+.lt-tags { display: flex; flex-direction: column; gap: 3px; align-items: flex-end; flex-shrink: 0; }
+.lt-tags em { font-style: normal; font-size: .72rem; padding: 1px 8px; border-radius: 999px; background: var(--surface2); white-space: nowrap; }
+.lt-tags em:first-child:not(:last-child) { background: var(--primary); color: var(--on-primary); font-weight: 700; }
+.lt-arrow { color: var(--muted); font-size: .8rem; flex-shrink: 0; }
+#locPicker {
+  margin-top: 6px; padding: 8px; max-height: min(48vh, 360px); overflow-y: auto;
+  border: 1.5px solid var(--primary); border-radius: 18px; background: var(--surface);
+  overscroll-behavior: contain;
+}

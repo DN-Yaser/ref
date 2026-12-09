@@ -387,11 +387,33 @@
       html += LOCATIONS.filter((l) => !rec.includes(l.id)).map((l) => opt(l, 'dim')).join('');
     }
     $('#locPicker').innerHTML = html;
+    renderLocTrigger(rec);
   }
+
+  /* دکمه منوی کشویی جایگاه: فقط جایگاه انتخاب‌شده را نشان می‌دهد */
+  function renderLocTrigger(rec) {
+    const l = LOC[$('#fLoc').value];
+    const open = !$('#locPicker').hidden;
+    const isRec = l && rec && rec.includes(l.id);
+    $('#locTrigger').setAttribute('aria-expanded', open);
+    $('#locTrigger').innerHTML = l
+      ? `<span class="lt-main"><strong>${esc(l.name)}</strong><small>${esc(l.sub)}</small></span>
+         <span class="lt-tags">${isRec ? '<em>✨ پیشنهادی</em>' : ''}<em>${l.zone === 'fridge' ? '❄️ یخچال' : '🧊 فریزر'}</em></span>
+         <span class="lt-arrow">${open ? '▲' : '▼'}</span>`
+      : `<span class="lt-main"><strong class="muted">انتخاب جایگاه…</strong></span><span class="lt-arrow">${open ? '▲' : '▼'}</span>`;
+  }
+  function toggleLocPicker(show) {
+    const p = $('#locPicker');
+    p.hidden = show === undefined ? !p.hidden : !show;
+    renderLocPicker();
+    if (!p.hidden) p.scrollTop = 0;
+  }
+  $('#locTrigger').addEventListener('click', () => toggleLocPicker());
 
   function chooseLoc(id) {
     const prevZone = ($('#fLoc').value && LOC[$('#fLoc').value]) ? LOC[$('#fLoc').value].zone : null;
     $('#fLoc').value = id;
+    $('#locPicker').hidden = true;
     renderLocPicker();
     if (prevZone !== LOC[id].zone) dateTouched = false; // ماندگاری در یخچال و فریزر فرق دارد
     renderInfo();
@@ -476,6 +498,7 @@
       $('#infoBox').hidden = true;
       updateExpiry();
     }
+    $('#locPicker').hidden = true;
     renderLocPicker();
     updateDateHint();
     $('#itemModal').hidden = false;
@@ -523,6 +546,7 @@
     if (!selectedFood) { const ex = FOODS.find((f) => norm(f.name) === norm(name)); if (ex) selectedFood = ex; }
     if (!$('#fLoc').value) {
       toast('لطفاً جایگاه را انتخاب کنید');
+      toggleLocPicker(true);
       $('#locField').scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
