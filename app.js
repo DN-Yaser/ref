@@ -13,7 +13,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const norm = (s) => String(s || '').replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/[\u200c\s]+/g, ' ').trim().toLowerCase();
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const UNITS = ['عدد', 'بسته', 'گرم', 'کیلوگرم', 'لیتر', 'میلی‌لیتر', 'قوطی', 'تکه', 'پرس', 'ظرف'];
+  const UNITS = ['عدد', 'بسته', 'گرم', 'کیلوگرم', 'لیتر', 'میلی‌لیتر', 'قوطی', 'تکه', 'پرس', 'ظرف', 'شیشه', 'بطری'];
 
   /* ---------- وضعیت و ذخیره‌سازی ---------- */
   const KEY = 'yakhchalYar.v1';
