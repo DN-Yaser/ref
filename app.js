@@ -30,7 +30,11 @@
   const filters = { q: '', cat: '', status: '', zone: '' };
   let view = 'showcase';
   let tab = 'home';
-  let currentLoc = null;   // جایگاهِ بازِ مودال
+  let currentLoc = null;
+  let showcaseLevel = 'home'; // home -> slots -> categories -> items
+  let activeZone = 'fridge';
+  let activeShowcaseLoc = null;
+  let activeShowcaseCat = null;   // جایگاهِ بازِ مودال
   let editingId = null;
   let selectedFood = null;
   let dateTouched = false;
@@ -109,6 +113,7 @@
 
   $$('#viewSeg button').forEach((b) => b.onclick = () => {
     view = b.dataset.view;
+    if (view === 'showcase') navigateShowcase('home');
     $$('#viewSeg button').forEach((x) => x.classList.toggle('active', x === b));
     renderHome();
   });
@@ -175,31 +180,93 @@
       : emptyHTML(state.items.length ? 'موردی با این فیلتر پیدا نشد.' : 'هنوز چیزی ثبت نکرده‌اید.<br>با دکمه ＋ اولین ماده را اضافه کنید یا از تب «پشتیبان» داده نمونه بسازید.');
   }
 
-  /* ---------- ویترین دسته‌بندی‌شده موجودی ---------- */
+  /* ---------- ویترین تعاملی یخچال و فریزر ---------- */
+  const zoneEmoji = (zone) => zone === 'fridge' ? '❄️' : '🧊';
+  const zoneTitle = (zone) => zone === 'fridge' ? 'یخچال' : 'فریزر';
+  const locItems = (id) => state.items.filter((it) => it.loc === id).sort((a, b) => daysLeft(a.expiry) - daysLeft(b.expiry));
+  const locStatusClass = (items) => items.some((it) => statusOf(it) === 'expired') ? 'expired' : items.some((it) => statusOf(it) === 'soon') ? 'soon' : items.length ? 'has' : '';
+
+  function applianceCard(zone) {
+    const items = state.items.filter((it) => (LOC[it.loc] || {}).zone === zone);
+    const soon = items.filter((it) => statusOf(it) === 'soon').length;
+    const expired = items.filter((it) => statusOf(it) === 'expired').length;
+    const total = items.length;
+    return `<button type="button" class="appliance-card ${zone}" data-appliance="${zone}" aria-label="ورود به ${zoneTitle(zone)}">
+      <div class="appliance-top"><span class="appliance-emoji">${zoneEmoji(zone)}</span><span class="appliance-open">مشاهده محتویات <b>←</b></span></div>
+      <div class="appliance-art ${zone === 'freezer' ? 'freezer-art' : ''}" aria-hidden="true">
+        <div class="appliance-handle"></div>
+        <div class="appliance-compartment c1"><i></i><i></i><i></i></div>
+        <div class="appliance-compartment c2"><i></i><i></i></div>
+        <div class="appliance-compartment c3"><i></i><i></i></div>
+      </div>
+      <div class="appliance-info"><strong>${zoneTitle(zone)}</strong><span>${fa(total)} قلم موجود</span></div>
+      <div class="appliance-alerts">${soon ? `<span class="mini-alert soon">⏰ ${fa(soon)} نزدیک انقضا</span>` : ''}${expired ? `<span class="mini-alert expired">⚠️ ${fa(expired)} منقضی</span>` : ''}${!soon && !expired ? '<span class="mini-alert safe">✓ وضعیت عادی</span>' : ''}</div>
+    </button>`;
+  }
+
+  function showcaseHomeHTML() {
+    const soon = state.items.filter((it) => statusOf(it) === 'soon').length;
+    const expired = state.items.filter((it) => statusOf(it) === 'expired').length;
+    return `<div class="fridge-home">
+      <div class="fridge-home-heading"><div><h2>موجودی خانه</h2><p>برای دیدن طبقات، کشوها و محتویات هر قسمت انتخاب کنید.</p></div><span class="home-total">${fa(state.items.length)} قلم</span></div>
+      <div class="appliance-grid">${applianceCard('fridge')}${applianceCard('freezer')}</div>
+      ${(soon || expired) ? `<div class="home-alert-strip">${soon ? `<span class="mini-alert soon">⏰ ${fa(soon)} قلم نزدیک انقضا</span>` : ''}${expired ? `<span class="mini-alert expired">⚠️ ${fa(expired)} قلم منقضی‌شده</span>` : ''}</div>` : ''}
+      ${!state.items.length ? `<div class="home-empty">هنوز موجودی ثبت نشده است. با دکمه <b>＋</b> اولین ماده غذایی را اضافه کنید.</div>` : ''}
+    </div>`;
+  }
+
+  function slotCardHTML(loc) {
+    const its = locItems(loc.id);
+    const cls = locStatusClass(its);
+    const icon = loc.grp === 'door' ? '🚪' : loc.grp === 'drawer' ? '🗄️' : '▤';
+    const categories = [...new Set(its.map((it) => it.cat))];
+    return `<button type="button" class="storage-slot ${cls}" data-slot="${loc.id}">
+      <span class="storage-slot-icon">${icon}</span>
+      <span class="storage-slot-copy"><strong>${esc(loc.name)}</strong><small>${esc(loc.sub)}</small><span class="slot-category-preview">${categories.slice(0, 4).map((cat) => `<i>${CAT_ICON[cat] || '🍽️'}</i>`).join('')}${categories.length > 4 ? `<em>+${fa(categories.length - 4)}</em>` : ''}</span></span>
+      <span class="storage-slot-count">${fa(its.length)}<small>قلم</small></span>
+    </button>`;
+  }
+
+  function renderApplianceSlots() {
+    const body = LOCATIONS.filter((l) => l.zone === activeZone && l.grp !== 'door');
+    const door = LOCATIONS.filter((l) => l.zone === activeZone && l.grp === 'door');
+    const bodyTitle = activeZone === 'fridge' ? 'طبقات و کشوها' : 'کشوهای فریزر';
+    return `<div class="drill-head"><button class="back-btn" data-back="home">→ بازگشت</button><div><h2>${zoneEmoji(activeZone)} ${zoneTitle(activeZone)}</h2><p>یکی از قسمت‌ها را انتخاب کنید.</p></div><span class="drill-total">${fa(state.items.filter((it) => (LOC[it.loc] || {}).zone === activeZone).length)} قلم</span></div>
+      <section class="storage-group"><h3>▤ ${bodyTitle}</h3><div class="storage-slot-grid">${body.map(slotCardHTML).join('')}</div></section>
+      ${door.length ? `<section class="storage-group"><h3>🚪 در ${zoneTitle(activeZone)}</h3><div class="storage-slot-grid">${door.map(slotCardHTML).join('')}</div></section>` : ''}`;
+  }
+
+  function renderSlotCategories() {
+    const loc = LOC[activeShowcaseLoc];
+    const its = locItems(activeShowcaseLoc);
+    const groups = Object.entries(CATS).map(([id, label]) => ({ id, label, items: its.filter((it) => it.cat === id) })).filter((g) => g.items.length);
+    return `<div class="drill-head"><button class="back-btn" data-back="slots">→ بازگشت به ${zoneTitle(activeZone)}</button><div><h2>${loc.grp === 'door' ? '🚪' : loc.grp === 'drawer' ? '🗄️' : '▤'} ${esc(loc.name)}</h2><p>${esc(loc.sub)}</p></div><span class="drill-total">${fa(its.length)} قلم</span></div>
+      <section class="category-picker"><h3>دسته‌بندی اقلام این قسمت</h3>${groups.length ? `<div class="storage-category-grid">${groups.map((g) => `<button type="button" class="storage-category" data-showcat="${g.id}"><span class="storage-category-icon">${CAT_ICON[g.id] || '🍽️'}</span><strong>${esc(g.label)}</strong><small>${fa(g.items.length)} قلم</small></button>`).join('')}</div>` : `<div class="empty">این قسمت هنوز خالی است.</div>`}
+      <button type="button" class="btn primary add-to-slot" data-add-slot="${activeShowcaseLoc}">＋ افزودن ماده به این قسمت</button></section>`;
+  }
+
+  function renderSlotItems() {
+    const loc = LOC[activeShowcaseLoc];
+    const label = CATS[activeShowcaseCat] || '';
+    const items = locItems(activeShowcaseLoc).filter((it) => it.cat === activeShowcaseCat);
+    return `<div class="drill-head"><button class="back-btn" data-back="categories">→ بازگشت به دسته‌ها</button><div><h2>${CAT_ICON[activeShowcaseCat] || '🍽️'} ${esc(label)}</h2><p>${esc(loc.name)}</p></div><span class="drill-total">${fa(items.length)} قلم</span></div><div class="grid">${items.length ? items.map(cardHTML).join('') : emptyHTML('در این دسته ماده‌ای ثبت نشده است.')}</div>`;
+  }
+
   function renderShowcase() {
-    const items = filtered();
-    const alerts = filters.status ? [] : filtered({ ignoreStatus: true });
-    const soon = alerts.filter((it) => statusOf(it) === 'soon');
-    const expired = alerts.filter((it) => statusOf(it) === 'expired');
-    const alertBlock = (title, list, cls, icon, detail) => list.length ? `
-      <section class="expiry-alert ${cls}">
-        <div class="expiry-alert-head"><span>${icon}</span><div><strong>${title}</strong><small>${detail}</small></div><b>${fa(list.length)}</b></div>
-        <div class="expiry-alert-items">${list.slice(0, 5).map((it) => `<span>${esc(it.name)} <small>${esc(dayText(daysLeft(it.expiry)))}</small></span>`).join('')}${list.length > 5 ? `<span class="alert-more">و ${fa(list.length - 5)} قلم دیگر</span>` : ''}</div>
-      </section>` : '';
+    const root = $('#showcaseView');
+    if (showcaseLevel === 'home') root.innerHTML = showcaseHomeHTML();
+    else if (showcaseLevel === 'slots') root.innerHTML = renderApplianceSlots();
+    else if (showcaseLevel === 'categories') root.innerHTML = renderSlotCategories();
+    else root.innerHTML = renderSlotItems();
+  }
 
-    const categories = Object.entries(CATS).map(([id, label]) => {
-      const group = items.filter((it) => it.cat === id);
-      if (!group.length) return '';
-      return `<section class="showcase-category">
-        <header class="showcase-category-head"><div class="showcase-category-title"><span>${CAT_ICON[id] || '🍽️'}</span><h2>${esc(label)}</h2></div><span class="showcase-count">${fa(group.length)} قلم</span></header>
-        <div class="grid">${group.map(cardHTML).join('')}</div>
-      </section>`;
-    }).join('');
-
-    const alertsHtml = alertBlock('نزدیک انقضا؛ زودتر مصرف کنید', soon, 'soon', '⏰', 'کمتر از ۳ روز تا تاریخ انقضا') +
-      alertBlock('اقلام منقضی‌شده', expired, 'expired', '⚠️', 'این اقلام را پیش از مصرف بررسی کنید');
-    const empty = emptyHTML(state.items.length ? 'با این فیلترها قلمی پیدا نشد.' : 'هنوز موجودی ثبت نکرده‌اید. با دکمه ＋ اولین قلم را اضافه کنید.');
-    $('#showcaseView').innerHTML = `${alertsHtml}${categories || empty}`;
+  function navigateShowcase(level) {
+    showcaseLevel = level;
+    if (level === 'home') { activeShowcaseLoc = null; activeShowcaseCat = null; }
+    if (level === 'slots') { activeShowcaseLoc = null; activeShowcaseCat = null; }
+    if (level === 'categories') activeShowcaseCat = null;
+    renderHome();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   /* ---------- نمایش: نقشه ---------- */
@@ -236,13 +303,15 @@
   }
 
   function renderHome() {
-    renderSummary();
     const isShowcase = view === 'showcase';
+    $('#summary').hidden = isShowcase;
+    renderSummary();
     const isList = view === 'list';
     $('#showcaseView').hidden = !isShowcase;
     $('#listView').hidden = !isList;
     $('#mapView').hidden = isShowcase || isList;
-    $('.toolbar').hidden = false;
+    $('.toolbar').hidden = isShowcase || !isList;
+    $('#viewSeg').hidden = isShowcase && showcaseLevel !== 'home';
     if (isShowcase) renderShowcase();
     else if (isList) renderList();
     else renderMap();
@@ -277,6 +346,16 @@
 
   /* ---------- اکشن‌های کارت (event delegation) ---------- */
   document.addEventListener('click', (e) => {
+    const appliance = e.target.closest('[data-appliance]');
+    if (appliance) { activeZone = appliance.dataset.appliance; return navigateShowcase('slots'); }
+    const back = e.target.closest('[data-back]');
+    if (back) return navigateShowcase(back.dataset.back);
+    const slotCard = e.target.closest('[data-slot]');
+    if (slotCard) { activeShowcaseLoc = slotCard.dataset.slot; return navigateShowcase('categories'); }
+    const category = e.target.closest('[data-showcat]');
+    if (category) { activeShowcaseCat = category.dataset.showcat; return navigateShowcase('items'); }
+    const addSlot = e.target.closest('[data-add-slot]');
+    if (addSlot) return openItemModal(null, addSlot.dataset.addSlot);
     const slot = e.target.closest('[data-loc]');
     if (slot) return openLoc(slot.dataset.loc);
     const btn = e.target.closest('[data-act]');

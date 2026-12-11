@@ -515,3 +515,84 @@ input, select, textarea { font-size: 16px; min-height: 46px; }
   .inventory-view-seg button { padding-inline: 3px; font-size: .78rem; }
   .showcase-category-title h2 { font-size: .9rem; }
 }
+
+
+/* ============================================================
+   ویترین تصویری یخچال و فریزر — مسیر خانه > جایگاه > دسته > قلم
+   ============================================================ */
+.fridge-home { display: grid; gap: 12px; }
+.fridge-home-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.fridge-home-heading h2 { font-size: 1.08rem; }
+.fridge-home-heading p { color: var(--muted); font-size: .78rem; }
+.home-total, .drill-total { white-space: nowrap; border-radius: 999px; padding: 5px 11px; background: var(--surface2); color: var(--primary); font-weight: 700; font-size: .8rem; }
+.appliance-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+.appliance-card { min-width: 0; border: 1px solid var(--border); border-radius: 22px; padding: 11px; background: linear-gradient(160deg, #e6f7f8, var(--surface) 72%); color: var(--text); text-align: start; box-shadow: var(--shadow); overflow: hidden; }
+.appliance-card.freezer { background: linear-gradient(160deg, #dff3ff, var(--surface) 72%); }
+[data-theme="dark"] .appliance-card { background: linear-gradient(160deg, #153d40, var(--surface) 72%); }
+[data-theme="dark"] .appliance-card.freezer { background: linear-gradient(160deg, #123b50, var(--surface) 72%); }
+.appliance-top { display: flex; align-items: center; justify-content: space-between; gap: 3px; }
+.appliance-emoji { font-size: 1.25rem; }
+.appliance-open { color: var(--primary); font-size: .68rem; white-space: nowrap; }
+.appliance-art { width: min(100%, 112px); height: 126px; margin: 8px auto 9px; position: relative; border: 4px solid #9dbdc1; border-radius: 14px; padding: 8px 7px; background: linear-gradient(135deg,#f9ffff,#d9eff0); box-shadow: inset 0 0 0 2px #fff, 0 5px 10px #164c5520; display: flex; flex-direction: column; gap: 5px; }
+.appliance-art.freezer-art { height: 126px; border-color: #8eb6cb; background: linear-gradient(135deg,#f5fcff,#d6edfa); }
+.appliance-handle { position: absolute; inset-inline-end: -7px; top: 27px; width: 5px; height: 30px; border-radius: 5px; background: #769da2; }
+.appliance-compartment { flex: 1; border: 1px solid #aacbd0; border-radius: 4px; background: #e8f7f8; display: flex; align-items: end; justify-content: space-around; padding: 3px; gap: 3px; }
+.appliance-compartment i { display: block; width: 17%; height: 48%; border-radius: 4px 4px 2px 2px; background: #8dc8b6; opacity: .8; }
+.appliance-compartment i:nth-child(2) { height: 65%; background: #e8bd78; }
+.appliance-compartment i:nth-child(3) { background: #91bde0; }
+.freezer-art .appliance-compartment { background: #e6f4fb; border-color: #9dc6da; }
+.freezer-art .appliance-compartment i { background: #8ebfe0; }
+.appliance-info { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }
+.appliance-info strong { font-size: .96rem; }
+.appliance-info span { font-size: .72rem; color: var(--muted); white-space: nowrap; }
+.appliance-alerts { display: flex; flex-wrap: wrap; gap: 4px; min-height: 24px; margin-top: 5px; }
+.mini-alert { font-size: .65rem; border-radius: 99px; padding: 2px 6px; white-space: nowrap; }
+.mini-alert.soon { color: var(--warn); background: var(--warn-bg); }
+.mini-alert.expired { color: var(--danger); background: var(--danger-bg); }
+.mini-alert.safe { color: var(--ok); background: var(--ok-bg); }
+.home-alert-strip { display: flex; flex-wrap: wrap; gap: 7px; }
+.home-empty { text-align: center; color: var(--muted); background: var(--surface); border: 1px dashed var(--border); border-radius: 14px; padding: 10px; font-size: .8rem; }
+.drill-head { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; margin: 2px 0 14px; }
+.drill-head > div { grid-column: 1; grid-row: 2; }
+.drill-head h2 { font-size: 1.05rem; }
+.drill-head p { color: var(--muted); font-size: .76rem; }
+.drill-head .drill-total { grid-column: 2; grid-row: 2; }
+.back-btn { justify-self: start; border: 0; border-radius: 12px; background: var(--surface2); color: var(--primary); padding: 6px 12px; font-size: .78rem; font-weight: 700; grid-column: 1 / -1; }
+.storage-group { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 11px; margin-bottom: 12px; }
+.storage-group h3, .category-picker h3 { font-size: .9rem; margin-bottom: 9px; }
+.storage-slot-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.storage-slot { display: flex; align-items: center; gap: 9px; min-width: 0; width: 100%; text-align: start; border: 1px solid var(--border); border-radius: 15px; padding: 9px; background: var(--surface2); color: var(--text); }
+.storage-slot.soon { border-color: #e9aa35; }
+.storage-slot.expired { border-color: #e16a6a; }
+.storage-slot-icon { width: 38px; height: 38px; flex: 0 0 38px; display: grid; place-items: center; border-radius: 12px; background: var(--surface); font-size: 1.2rem; }
+.storage-slot-copy { flex: 1; min-width: 0; }
+.storage-slot-copy strong, .storage-slot-copy small { display: block; }
+.storage-slot-copy strong { font-size: .82rem; }
+.storage-slot-copy small { color: var(--muted); font-size: .68rem; line-height: 1.4; }
+.slot-category-preview { display: flex; gap: 3px; margin-top: 4px; align-items: center; }
+.slot-category-preview i { font-style: normal; font-size: .8rem; }
+.slot-category-preview em { color: var(--muted); font-size: .65rem; }
+.storage-slot-count { min-width: 32px; text-align: center; font-weight: 700; color: var(--primary); font-size: .85rem; }
+.storage-slot-count small { display: block; font-size: .58rem; color: var(--muted); font-weight: 400; }
+.category-picker { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 12px; }
+.storage-category-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.storage-category { min-width: 0; min-height: 102px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 1px solid var(--border); border-radius: 15px; padding: 8px 4px; background: var(--surface2); color: var(--text); text-align: center; }
+.storage-category-icon { font-size: 1.65rem; line-height: 1.3; }
+.storage-category strong { font-size: .69rem; line-height: 1.35; }
+.storage-category small { font-size: .64rem; color: var(--muted); }
+.add-to-slot { width: 100%; margin-top: 12px; }
+@media (min-width: 640px) {
+  .storage-slot-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .storage-category-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .appliance-grid { gap: 16px; }
+  .appliance-card { padding: 16px; }
+  .appliance-art { height: 150px; width: 130px; }
+}
+@media (max-width: 360px) {
+  .appliance-card { padding: 8px; }
+  .appliance-open { font-size: .61rem; }
+  .appliance-art { height: 112px; }
+  .appliance-info { display: block; }
+  .appliance-info span { display: block; }
+  .storage-category-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}

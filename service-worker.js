@@ -2,7 +2,7 @@
    service-worker.js — کش و عملکرد آفلاین
    هر بار فایل‌ها را تغییر دادید، شماره نسخه CACHE را بالا ببرید.
    ============================================================ */
-const CACHE = 'yakhchal-yar-v8';
+const CACHE = 'yakhchal-yar-v9';
 const ASSETS = [
   './',
   './index.html',
