@@ -1,6 +1,24 @@
 /* ============================================================
    style.css — یخچال‌یار
    ============================================================ */
+@font-face {
+  font-family: 'Shabnam';
+  src: url('Shabnam.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Shabnam';
+  src: url('Shabnam_Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ============================================================
+   style.css — یخچال‌یار
+   ============================================================ */
 :root {
   --bg: #eff7f7;
   --surface: #ffffff;
@@ -48,7 +66,7 @@
 html { scroll-behavior: smooth; }
 body {
   margin: 0;
-  font-family: Tahoma, 'Noto Sans Arabic', 'Noto Naskh Arabic', sans-serif;
+  font-family: 'Shabnam', Tahoma, sans-serif;
   background: var(--bg);
   color: var(--text);
   line-height: 1.7;
@@ -638,6 +656,21 @@ body.modal-open { overflow: hidden; }
 }
 
 
+/* ---------- نمایش پنجره‌ها و غذاهای آماده ---------- */
+.modal { align-items:center; justify-content:center; padding:14px; }
+.sheet { width:min(560px, 100%); max-height:88dvh; border-radius:24px; animation:modal-pop .18s ease-out; }
+@keyframes modal-pop { from { opacity:0; transform:scale(.97); } to { opacity:1; transform:scale(1); } }
+.wide-sheet { width:min(760px, 100%); max-height:88dvh; }
+.ready-recipe-list { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:12px 0 20px; }
+.ready-recipe-pill { display:inline-flex; align-items:center; justify-content:center; flex:0 1 auto; max-width:100%; min-height:38px; padding:7px 13px; border:1px solid var(--border); border-radius:999px; background:var(--surface); color:var(--text); font:inherit; font-size:clamp(.76rem, 3.2vw, .88rem); line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ready-recipe-pill.active { color:var(--on-primary); background:var(--primary); border-color:var(--primary); font-weight:700; }
+.recipe-detail-panel { padding:13px 14px; border:1px solid var(--border); border-radius:18px; background:var(--surface); box-shadow:var(--shadow); }
+.recipe-detail-head { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:5px 12px; margin-bottom:7px; }
+.recipe-detail-head h3 { font-size:1rem; }
+.recipe-detail-panel .chips { margin:8px 0; }
+.recipe-detail-panel .chip { display:inline-flex; align-items:center; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:clamp(.68rem, 2.9vw, .76rem); line-height:1.35; }
+.recipe-soon-note { color:var(--warn); }
+
 /* ---------- بهینه‌سازی چیدمان و پنجره‌های جدید ---------- */
 .layout-tools, .cook-tools { display:flex; flex-wrap:wrap; gap:10px; margin:12px 0 16px; }
 .cook-tools .btn { flex:1 1 190px; min-height:46px; }
@@ -662,9 +695,9 @@ body.modal-open { overflow: hidden; }
   h3 { font-size:1rem; }
   button, input, select { font-size: .92rem; }
   .btn, .loc-trigger { min-height:44px; }
-  .sheet { width:100%; max-height:90dvh; border-radius:20px 20px 0 0; padding:16px 13px calc(18px + env(safe-area-inset-bottom)); }
-  .modal { align-items:flex-end; padding:0; }
-  .wide-sheet { max-height:92dvh; }
+  .modal { align-items:center; justify-content:center; padding:12px; }
+  .sheet { width:min(100%, 560px); max-height:88dvh; border-radius:22px; padding:16px 13px; }
+  .wide-sheet { width:min(100%, 760px); max-height:88dvh; }
   .recipe-directory-item { padding:11px; }
   .recipe-directory-item p { font-size:.84rem; }
   .cook-tools { display:grid; grid-template-columns:1fr; }

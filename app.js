@@ -64,6 +64,7 @@
   let dateTouched = false;
   let selectedRecipeType = 'all';
   let recipeSearch = '';
+  let selectedReadyRecipeName = '';
 
   // دسته‌بندی نمایشی دستورها؛ نوع اصلی هر دستور در data.js حفظ می‌شود.
   const RECIPE_TYPES = [
@@ -887,31 +888,36 @@
       return;
     }
 
-    const byScore = (a, b) => (b.soonUsed.length - a.soonUsed.length) || (b.pct - a.pct) || (a.missing.length - b.missing.length);
-    const special = filteredResults.filter((x) => x.special && x.missing.length === 0).sort(byScore);
-    const rest = filteredResults.filter((x) => !(x.special && x.missing.length === 0));
-    const ready = rest.filter((x) => x.missing.length === 0).sort(byScore);
-    const near = rest.filter((x) => x.missing.length >= 1 && x.missing.length <= 2).sort((a, b) => (b.pct - a.pct) || (a.missing.length - b.missing.length));
-    // فقط غذاهای آماده یا دارای حداکثر دو قلم کسری در کارت‌ها باقی می‌مانند.
-    const card = (x) => `
-      <article class="recipe ${x.special ? 'special' : ''}">
-        ${x.special ? `<span class="ribbon">♻️ پیشنهاد ویژه برای جلوگیری از اسراف</span>` : ''}
-        <div class="r-head"><h3>${esc(x.r.name)}</h3><span class="pct">${fa(x.pct)}٪</span></div>
-        <div class="bar"><i style="width:${x.pct}%"></i></div>
-        <div class="r-meta">${esc(recipeTypeLabel(x.r.type))} • ⏱ ${esc(x.r.t)}</div>
-        <div class="chips">${x.ings.map((i) => `<span class="chip ${i.st === 'miss' ? 'miss' : i.st === 'soon' ? 'soon' : ''}">${i.st === 'soon' ? '⏰ ' : i.st === 'miss' ? '✕ ' : '✓ '}${esc(i.label)}</span>`).join('')}</div>
-        ${x.special ? `<p class="r-ready" style="color:var(--warn)">در حال انقضا: ${esc(x.soonUsed.join('، '))}</p>` : ''}
-        ${x.missing.length ? `<p class="r-miss">کسری: ${esc(x.missing.join('، '))}</p>` : `<p class="r-ready">✅ همه مواد موجود است — آماده پخت</p>`}
-        <p class="r-staples">اقلام پایه: ${esc(x.r.st)}</p>
-      </article>`;
+    const byScore = (a, b) => (b.soonUsed.length - a.soonUsed.length) || (b.pct - a.pct);
+    const ready = filteredResults.slice().sort(byScore);
+    if (!ready.length) {
+      box.innerHTML = emptyHTML(normalizedSearch || selectedRecipeType !== 'all'
+        ? 'در این جست‌وجو یا دسته‌بندی، غذای کاملاً آماده پخت پیدا نشد.'
+        : 'با موجودی فعلی غذای کاملاً آماده پخت پیدا نشد. بخش «نیاز به خرید» را برای غذاهای دارای کمبود بررسی کنید.');
+      return;
+    }
 
-    const section = (title, arr, cls = '') => arr.length
-      ? `<h3 class="sec-title ${cls}">${title} <small class="muted">(${fa(arr.length)})</small></h3><div class="grid">${arr.map(card).join('')}</div>` : '';
-
-    box.innerHTML =
-      section('♻️ پیشنهاد ویژه برای جلوگیری از اسراف', special, 'special') +
-      section('✅ آماده پخت (۱۰۰٪ مواد موجود)', ready);
-
+    if (!ready.some((x) => norm(x.r.name) === norm(selectedReadyRecipeName))) {
+      selectedReadyRecipeName = ready[0].r.name;
+    }
+    const selected = ready.find((x) => norm(x.r.name) === norm(selectedReadyRecipeName)) || ready[0];
+    const detail = `
+      <section class="recipe-detail-panel" aria-live="polite">
+        <div class="recipe-detail-head">
+          <h3>${esc(selected.r.name)}</h3>
+          <span class="r-meta">${esc(recipeTypeLabel(selected.r.type))} • ⏱ ${esc(selected.r.t)}</span>
+        </div>
+        <p class="r-ready">✓ تمام مواد اصلی موجود است؛ آماده پخت</p>
+        <div class="chips">${selected.ings.map((i) => `<span class="chip ${i.st === 'soon' ? 'soon' : ''}">${i.st === 'soon' ? '⏰ ' : '✓ '}${esc(i.label)}</span>`).join('')}</div>
+        ${selected.special ? `<p class="r-ready recipe-soon-note">در حال انقضا: ${esc(selected.soonUsed.join('، '))}</p>` : ''}
+        <p class="r-staples">اقلام پایه: ${esc(selected.r.st || 'ثبت نشده')}</p>
+      </section>`;
+    const pills = ready.map((x) => `
+      <button type="button" class="ready-recipe-pill ${norm(x.r.name) === norm(selected.r.name) ? 'active' : ''}"
+        data-ready-recipe="${esc(x.r.name)}" aria-pressed="${norm(x.r.name) === norm(selected.r.name)}">
+        ${esc(x.r.name)}
+      </button>`).join('');
+    box.innerHTML = `${detail}<div class="ready-recipe-list" aria-label="غذاهای آماده پخت">${pills}</div>`;
     if (!state.items.length) {
       const note = document.createElement('p');
       note.className = 'cook-inventory-note';
@@ -948,6 +954,12 @@
     const button = e.target.closest('[data-recipe-type]');
     if (!button) return;
     selectedRecipeType = button.dataset.recipeType;
+    renderCook();
+  };
+  $('#cookView').onclick = (e) => {
+    const button = e.target.closest('[data-ready-recipe]');
+    if (!button) return;
+    selectedReadyRecipeName = button.dataset.readyRecipe;
     renderCook();
   };
 
