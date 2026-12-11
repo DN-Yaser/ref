@@ -28,7 +28,7 @@
   };
 
   const filters = { q: '', cat: '', status: '', zone: '' };
-  let view = 'list';
+  let view = 'showcase';
   let tab = 'home';
   let currentLoc = null;   // جایگاهِ بازِ مودال
   let editingId = null;
@@ -120,13 +120,13 @@
   $('#fStatus').onchange = (e) => { filters.status = e.target.value; renderHome(); };
   $('#fZone').onchange = (e) => { filters.zone = e.target.value; renderHome(); };
 
-  function filtered() {
+  function filtered(options = {}) {
     const q = norm(filters.q);
     return state.items.filter((it) => {
       if (q && !norm(it.name).includes(q) && !norm(CATS[it.cat] || '').includes(q)) return false;
       if (filters.cat && it.cat !== filters.cat) return false;
       if (filters.zone && (LOC[it.loc] || {}).zone !== filters.zone) return false;
-      if (filters.status && statusOf(it) !== filters.status) return false;
+      if (!options.ignoreStatus && filters.status && statusOf(it) !== filters.status) return false;
       return true;
     }).sort((a, b) => daysLeft(a.expiry) - daysLeft(b.expiry));
   }
@@ -175,6 +175,33 @@
       : emptyHTML(state.items.length ? 'موردی با این فیلتر پیدا نشد.' : 'هنوز چیزی ثبت نکرده‌اید.<br>با دکمه ＋ اولین ماده را اضافه کنید یا از تب «پشتیبان» داده نمونه بسازید.');
   }
 
+  /* ---------- ویترین دسته‌بندی‌شده موجودی ---------- */
+  function renderShowcase() {
+    const items = filtered();
+    const alerts = filters.status ? [] : filtered({ ignoreStatus: true });
+    const soon = alerts.filter((it) => statusOf(it) === 'soon');
+    const expired = alerts.filter((it) => statusOf(it) === 'expired');
+    const alertBlock = (title, list, cls, icon, detail) => list.length ? `
+      <section class="expiry-alert ${cls}">
+        <div class="expiry-alert-head"><span>${icon}</span><div><strong>${title}</strong><small>${detail}</small></div><b>${fa(list.length)}</b></div>
+        <div class="expiry-alert-items">${list.slice(0, 5).map((it) => `<span>${esc(it.name)} <small>${esc(dayText(daysLeft(it.expiry)))}</small></span>`).join('')}${list.length > 5 ? `<span class="alert-more">و ${fa(list.length - 5)} قلم دیگر</span>` : ''}</div>
+      </section>` : '';
+
+    const categories = Object.entries(CATS).map(([id, label]) => {
+      const group = items.filter((it) => it.cat === id);
+      if (!group.length) return '';
+      return `<section class="showcase-category">
+        <header class="showcase-category-head"><div class="showcase-category-title"><span>${CAT_ICON[id] || '🍽️'}</span><h2>${esc(label)}</h2></div><span class="showcase-count">${fa(group.length)} قلم</span></header>
+        <div class="grid">${group.map(cardHTML).join('')}</div>
+      </section>`;
+    }).join('');
+
+    const alertsHtml = alertBlock('نزدیک انقضا؛ زودتر مصرف کنید', soon, 'soon', '⏰', 'کمتر از ۳ روز تا تاریخ انقضا') +
+      alertBlock('اقلام منقضی‌شده', expired, 'expired', '⚠️', 'این اقلام را پیش از مصرف بررسی کنید');
+    const empty = emptyHTML(state.items.length ? 'با این فیلترها قلمی پیدا نشد.' : 'هنوز موجودی ثبت نکرده‌اید. با دکمه ＋ اولین قلم را اضافه کنید.');
+    $('#showcaseView').innerHTML = `${alertsHtml}${categories || empty}`;
+  }
+
   /* ---------- نمایش: نقشه ---------- */
   function slotHTML(id) {
     const l = LOC[id];
@@ -210,11 +237,15 @@
 
   function renderHome() {
     renderSummary();
+    const isShowcase = view === 'showcase';
     const isList = view === 'list';
+    $('#showcaseView').hidden = !isShowcase;
     $('#listView').hidden = !isList;
-    $('#mapView').hidden = isList;
+    $('#mapView').hidden = isShowcase || isList;
     $('.toolbar').hidden = false;
-    if (isList) renderList(); else renderMap();
+    if (isShowcase) renderShowcase();
+    else if (isList) renderList();
+    else renderMap();
     if (currentLoc) renderLocModal();
   }
 
@@ -634,15 +665,17 @@
     });
 
     const normalizedSearch = norm(recipeSearch);
-    const filteredResults = allResults.filter((x) => {
+    // فقط غذاهای آماده یا دارای حداکثر دو قلم کسری در پیشنهادها نمایش داده می‌شوند.
+    const eligibleResults = allResults.filter((x) => x.missing.length <= 2);
+    const filteredResults = eligibleResults.filter((x) => {
       const matchesType = selectedRecipeType === 'all' || x.r.type === selectedRecipeType;
       const matchesSearch = !normalizedSearch || norm(x.r.name).includes(normalizedSearch) || norm(recipeTypeLabel(x.r.type)).includes(normalizedSearch);
       return matchesType && matchesSearch;
     });
 
-    const categoryCounts = Object.fromEntries(RECIPE_TYPES.map((t) => [t.id, allResults.filter((x) => x.r.type === t.id).length]));
+    const categoryCounts = Object.fromEntries(RECIPE_TYPES.map((t) => [t.id, eligibleResults.filter((x) => x.r.type === t.id).length]));
     const categoryButtons = [
-      { id: 'all', label: 'همه غذاها', icon: '🍽️', count: allResults.length },
+      { id: 'all', label: 'همه پیشنهادها', icon: '🍽️', count: eligibleResults.length },
       ...RECIPE_TYPES.map((t) => ({ ...t, count: categoryCounts[t.id] || 0 }))
     ].filter((c) => c.count > 0 || c.id === 'all');
     categoriesBox.innerHTML = categoryButtons.map((c) => `
@@ -655,7 +688,9 @@
     if (countBox) countBox.textContent = `${fa(filteredResults.length)} غذا`;
 
     if (!filteredResults.length) {
-      box.innerHTML = emptyHTML('غذایی با این نام یا در این دسته‌بندی پیدا نشد.');
+      box.innerHTML = emptyHTML(normalizedSearch || selectedRecipeType !== 'all'
+        ? 'در این جست‌وجو یا دسته‌بندی، غذایی با حداکثر دو قلم کمبود پیدا نشد.'
+        : 'با موجودی فعلی، غذایی با حداکثر دو قلم کمبود پیدا نشد. برای پیشنهادهای بیشتر، موجودی را به‌روز کنید.');
       return;
     }
 
@@ -664,9 +699,7 @@
     const rest = filteredResults.filter((x) => !x.special);
     const ready = rest.filter((x) => x.missing.length === 0).sort(byScore);
     const near = rest.filter((x) => x.missing.length >= 1 && x.missing.length <= 2).sort((a, b) => (b.pct - a.pct) || (a.missing.length - b.missing.length));
-    // همه دستورها قابل دسترسی می‌مانند؛ حتی اگر موجودی فعلی تطابق کمی داشته باشد.
-    const far = rest.filter((x) => x.missing.length > 2).sort((a, b) => (b.pct - a.pct) || (a.missing.length - b.missing.length));
-
+    // فقط غذاهای آماده یا دارای حداکثر دو قلم کسری در کارت‌ها باقی می‌مانند.
     const card = (x) => `
       <article class="recipe ${x.special ? 'special' : ''}">
         ${x.special ? `<span class="ribbon">♻️ پیشنهاد ویژه برای جلوگیری از اسراف</span>` : ''}
@@ -682,17 +715,15 @@
     const section = (title, arr, cls = '') => arr.length
       ? `<h3 class="sec-title ${cls}">${title} <small class="muted">(${fa(arr.length)})</small></h3><div class="grid">${arr.map(card).join('')}</div>` : '';
 
-    const browseMode = selectedRecipeType !== 'all' || Boolean(normalizedSearch);
     box.innerHTML =
       section('♻️ پیشنهاد ویژه برای جلوگیری از اسراف', special, 'special') +
       section('✅ آماده پخت (۱۰۰٪ مواد موجود)', ready) +
-      section('🛒 فقط ۱ یا ۲ قلم کمبود دارند', near) +
-      (far.length ? `<details class="more" ${browseMode ? 'open' : ''}><summary>سایر غذاها (${fa(far.length)}) — با مواد اولیه بیشتر</summary><div class="grid">${far.map(card).join('')}</div></details>` : '');
+      section('🛒 حداکثر ۲ قلم کمبود دارند', near);
 
     if (!state.items.length) {
       const note = document.createElement('p');
       note.className = 'cook-inventory-note';
-      note.textContent = 'برای تطبیق دقیق‌تر پیشنهادها، موجودی یخچال و فریزر را ثبت کنید. در حال حاضر همه دستورها قابل مشاهده‌اند.';
+      note.textContent = 'برای پیشنهادهای دقیق‌تر، موجودی یخچال و فریزر را ثبت کنید. فقط غذاهای آماده یا دارای حداکثر دو قلم کسری نمایش داده می‌شوند.';
       box.prepend(note);
     }
   }

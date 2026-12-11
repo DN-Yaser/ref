@@ -486,3 +486,32 @@ input, select, textarea { font-size: 16px; min-height: 46px; }
   border: 1.5px solid var(--primary); border-radius: 18px; background: var(--surface);
   overscroll-behavior: contain;
 }
+
+
+/* ---------- ویترین دسته‌بندی‌شده موجودی ---------- */
+.inventory-view-seg { position: sticky; top: 66px; z-index: 10; }
+.showcase-category { margin: 18px 0 22px; }
+.showcase-category-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 3px 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.showcase-category-title { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.showcase-category-title > span { width: 38px; height: 38px; flex: 0 0 38px; display: grid; place-items: center; border-radius: 13px; background: var(--ice); font-size: 1.35rem; }
+.showcase-category-title h2 { font-size: .98rem; }
+.showcase-count { flex: 0 0 auto; color: var(--muted); font-size: .78rem; background: var(--surface2); padding: 3px 10px; border-radius: 99px; }
+.expiry-alert { margin: 12px 0; padding: 13px; border-radius: 18px; border: 1px solid var(--border); }
+.expiry-alert.soon { background: var(--warn-bg); border-color: #e7a928; }
+.expiry-alert.expired { background: var(--danger-bg); border-color: #df5555; }
+.expiry-alert-head { display: flex; align-items: center; gap: 10px; }
+.expiry-alert-head > span { font-size: 1.35rem; }
+.expiry-alert-head > div { flex: 1; min-width: 0; }
+.expiry-alert-head strong, .expiry-alert-head small { display: block; }
+.expiry-alert-head strong { font-size: .9rem; }
+.expiry-alert-head small { font-size: .74rem; opacity: .8; }
+.expiry-alert-head > b { min-width: 30px; text-align: center; padding: 2px 8px; border-radius: 99px; background: rgba(0,0,0,.08); }
+.expiry-alert-items { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+.expiry-alert-items > span { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 10px; background: rgba(255,255,255,.55); font-size: .78rem; }
+[data-theme="dark"] .expiry-alert-items > span { background: rgba(0,0,0,.18); }
+.expiry-alert-items small { font-size: .7rem; font-weight: 700; }
+.alert-more { font-weight: 700; }
+@media (max-width: 380px) {
+  .inventory-view-seg button { padding-inline: 3px; font-size: .78rem; }
+  .showcase-category-title h2 { font-size: .9rem; }
+}

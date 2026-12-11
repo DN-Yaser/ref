@@ -55,12 +55,14 @@
       </select>
     </div>
 
-    <div class="seg" id="viewSeg">
-      <button class="active" data-view="list">📋 لیست کل موجودی</button>
-      <button data-view="map">🗺️ نقشه طبقات</button>
+    <div class="seg inventory-view-seg" id="viewSeg">
+      <button class="active" data-view="showcase">🧺 ویترین موجودی</button>
+      <button data-view="list">📋 فهرست</button>
+      <button data-view="map">🗺️ نقشه</button>
     </div>
 
-    <div id="listView" class="grid"></div>
+    <div id="showcaseView"></div>
+    <div id="listView" class="grid" hidden></div>
     <div id="mapView" hidden></div>
   </section>
 
