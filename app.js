@@ -8,7 +8,7 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const FOOD = Object.fromEntries(FOODS.map((f) => [f.id, f]));
-  const LOC = Object.fromEntries(LOCATIONS.map((l) => [l.id, l]));
+  let LOC = Object.fromEntries(LOCATIONS.map((l) => [l.id, l]));
   const fa = (s) => String(s).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]).replace(/\./g, '٫');
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const norm = (s) => String(s || '').replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/[\u200c\s]+/g, ' ').trim().toLowerCase();
@@ -17,11 +17,37 @@
 
   /* ---------- وضعیت و ذخیره‌سازی ---------- */
   const KEY = 'yakhchalYar.v1';
-  let state = { items: [], theme: 'auto' };
+  let state = { items: [], theme: 'auto', layout: { fridgeShelves: 5, fridgeDrawers: 2, fridgeDoor: 5, freezerRows: 0, freezerDrawers: 5, freezerDoor: 2 } };
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) state = Object.assign(state, JSON.parse(raw));
   } catch (e) { /* ignore */ }
+
+  const DEFAULT_LAYOUT = { fridgeShelves: 5, fridgeDrawers: 2, fridgeDoor: 5, freezerRows: 0, freezerDrawers: 5, freezerDoor: 2 };
+  state.layout = Object.assign({}, DEFAULT_LAYOUT, state.layout || {});
+  function buildLocations() {
+    const l = state.layout;
+    const occupiedMin = (prefix) => state.items.reduce((max, it) => {
+      const m = String(it.loc || '').match(new RegExp('^' + prefix + '(\\d+)$'));
+      return m ? Math.max(max, Number(m[1])) : max;
+    }, 0);
+    const prefixes = {fridgeShelves:'fr_sh',fridgeDrawers:'fr_dr',fridgeDoor:'fr_door',freezerRows:'fz_row',freezerDrawers:'fz_dr',freezerDoor:'fz_door'};
+    Object.keys(prefixes).forEach((key) => { l[key] = Math.max(0, Math.min(12, Number(l[key]) || 0), occupiedMin(prefixes[key])); });
+    const out = [];
+    const add = (zone, prefix, count, grp, title, sub) => {
+      for (let i=1;i<=count;i++) out.push({id:prefix+i,zone,grp,name:`${title} ${i}${i===1?' (بالا)':''}`,sub});
+    };
+    add('fridge','fr_sh',l.fridgeShelves,'body','طبقه','مواد غذایی یخچالی');
+    add('fridge','fr_dr',l.fridgeDrawers,'body','کشو','میوه و سبزیجات');
+    add('fridge','fr_door',l.fridgeDoor,'door','در یخچال — ردیف','سس‌ها، بطری‌ها و چاشنی‌ها');
+    add('freezer','fz_row',l.freezerRows,'shelf','ردیف','مواد منجمد');
+    add('freezer','fz_dr',l.freezerDrawers,'drawer','کشو','مواد منجمد');
+    add('freezer','fz_door',l.freezerDoor,'door','در فریزر — ردیف','بسته‌های کوچک منجمد');
+    if (l.fridgeShelves + l.fridgeDrawers === 0) { l.fridgeShelves = 1; out.push({id:'fr_sh1',zone:'fridge',grp:'body',name:'طبقه ۱',sub:'مواد غذایی یخچالی'}); }
+    if (l.freezerRows + l.freezerDrawers === 0) { l.freezerDrawers = 1; out.push({id:'fz_dr1',zone:'freezer',grp:'drawer',name:'کشو ۱',sub:'مواد منجمد'}); }
+    LOCATIONS = out; LOC = Object.fromEntries(LOCATIONS.map((x)=>[x.id,x]));
+  }
+  buildLocations();
   const save = () => {
     try { localStorage.setItem(KEY, JSON.stringify(state)); }
     catch (e) { toast('ذخیره‌سازی در مرورگر ناموفق بود'); }
@@ -210,6 +236,7 @@
           { id: 'door', title: 'در یخچال', icon: '🚪', locations: all.filter((loc) => loc.grp === 'door') }
         ]
       : [
+          { id: 'rows', title: 'ردیف‌ها', icon: '▤', locations: all.filter((loc) => loc.grp === 'shelf') },
           { id: 'drawers', title: 'کشوها', icon: '🗄️', locations: all.filter((loc) => loc.grp === 'drawer') },
           { id: 'door', title: 'در فریزر', icon: '🚪', locations: all.filter((loc) => loc.grp === 'door') }
         ];
@@ -345,21 +372,21 @@
   }
   function renderMap() {
     const ids = (zone, grp) => LOCATIONS.filter((l) => l.zone === zone && (!grp || l.grp === grp)).map((l) => l.id);
-    const fridgeBody = ['fr_sh5', 'fr_sh4', 'fr_sh3', 'fr_sh2', 'fr_sh1', 'fr_dr1', 'fr_dr2'];
+    const fridgeBody = LOCATIONS.filter((l) => l.zone === 'fridge' && l.grp !== 'door').map((l) => l.id);
     $('#mapView').innerHTML = `
       <div class="zones">
         <div class="zone fridge">
-          <h2>❄️ یخچال (۱۲ جایگاه)</h2>
+          <h2>❄️ یخچال</h2>
           <div class="zone-cols">
             <div class="zone-col"><h4>طبقات و کشوها</h4><div class="slots">${fridgeBody.map(slotHTML).join('')}</div></div>
             <div class="zone-col"><h4>در یخچال</h4><div class="slots">${ids('fridge', 'door').map(slotHTML).join('')}</div></div>
           </div>
         </div>
         <div class="zone freezer">
-          <h2>🧊 فریزر (۷ جایگاه)</h2>
+          <h2>🧊 فریزر</h2>
           <div class="zone-cols">
             <div class="zone-col"><h4>در فریزر</h4><div class="slots">${ids('freezer', 'door').map(slotHTML).join('')}</div></div>
-            <div class="zone-col"><h4>کشوها</h4><div class="slots">${ids('freezer', 'drawer').map(slotHTML).join('')}</div></div>
+            <div class="zone-col"><h4>ردیف‌ها</h4><div class="slots">${ids('freezer', 'shelf').map(slotHTML).join('')}</div></div><div class="zone-col"><h4>کشوها</h4><div class="slots">${ids('freezer', 'drawer').map(slotHTML).join('')}</div></div>
           </div>
         </div>
       </div>`;
@@ -400,6 +427,7 @@
   function closeModals() {
     $('#itemModal').hidden = true;
     $('#locModal').hidden = true;
+    $('#layoutModal').hidden = true; $('#recipesModal').hidden = true; $('#shoppingModal').hidden = true;
     closeShowcase();
     currentLoc = null;
     $('#suggest').hidden = true;
@@ -409,6 +437,16 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModals(); });
 
   /* ---------- اکشن‌های کارت (event delegation) ---------- */
+  $('#layoutBtn').onclick = () => {
+    Object.keys(DEFAULT_LAYOUT).forEach((key) => { const el = document.querySelector(`[name="${key}"]`); if (el) el.value = state.layout[key]; });
+    $('#layoutModal').hidden = false;
+  };
+  $('#layoutForm').onsubmit = (e) => {
+    e.preventDefault();
+    Object.keys(DEFAULT_LAYOUT).forEach((key) => { const el=document.querySelector(`[name="${key}"]`); if(el) state.layout[key]=Number(el.value); });
+    buildLocations(); save(); $('#layoutModal').hidden=true; renderHome(); renderCook(); toast('چیدمان ذخیره شد');
+  };
+
   document.addEventListener('click', (e) => {
     const appliance = e.target.closest('[data-appliance]');
     if (appliance) return openShowcase(appliance.dataset.appliance);
@@ -551,8 +589,10 @@
 
   /* جایگاه‌های مناسب یک ماده (در یخچال و در صورت امکان فریزر) */
   function recommendedLocs(f) {
-    const out = [f.loc];
-    const other = LOC[f.loc].zone === 'fridge' ? 'freezer' : 'fridge';
+    const primary = LOC[f.loc] || LOCATIONS.find((l) => l.zone === 'fridge') || LOCATIONS[0];
+    if (!primary) return [];
+    const out = [primary.id];
+    const other = primary.zone === 'fridge' ? 'freezer' : 'fridge';
     const okOther = other === 'freezer' ? f.zd != null : f.fd != null;
     if (okOther) {
       const id = f.loc2 && LOC[f.loc2] && LOC[f.loc2].zone === other ? f.loc2 : DEFAULT_LOC[other][f.cat];
@@ -818,8 +858,8 @@
     });
 
     const normalizedSearch = norm(recipeSearch);
-    // فقط غذاهای آماده یا دارای حداکثر دو قلم کسری در پیشنهادها نمایش داده می‌شوند.
-    const eligibleResults = allResults.filter((x) => x.missing.length <= 2);
+    // در پیشنهادهای اصلی فقط غذاهای کاملاً آماده پخت نمایش داده می‌شوند.
+    const eligibleResults = allResults.filter((x) => x.missing.length === 0);
     const filteredResults = eligibleResults.filter((x) => {
       const matchesType = selectedRecipeType === 'all' || x.r.type === selectedRecipeType;
       const matchesSearch = !normalizedSearch || norm(x.r.name).includes(normalizedSearch) || norm(recipeTypeLabel(x.r.type)).includes(normalizedSearch);
@@ -842,14 +882,14 @@
 
     if (!filteredResults.length) {
       box.innerHTML = emptyHTML(normalizedSearch || selectedRecipeType !== 'all'
-        ? 'در این جست‌وجو یا دسته‌بندی، غذایی با حداکثر دو قلم کمبود پیدا نشد.'
-        : 'با موجودی فعلی، غذایی با حداکثر دو قلم کمبود پیدا نشد. برای پیشنهادهای بیشتر، موجودی را به‌روز کنید.');
+        ? 'در این جست‌وجو یا دسته‌بندی، غذای کاملاً آماده پخت پیدا نشد.'
+        : 'با موجودی فعلی غذای کاملاً آماده پخت پیدا نشد. بخش «نیاز به خرید» را برای غذاهای دارای کمبود بررسی کنید.');
       return;
     }
 
     const byScore = (a, b) => (b.soonUsed.length - a.soonUsed.length) || (b.pct - a.pct) || (a.missing.length - b.missing.length);
-    const special = filteredResults.filter((x) => x.special).sort(byScore);
-    const rest = filteredResults.filter((x) => !x.special);
+    const special = filteredResults.filter((x) => x.special && x.missing.length === 0).sort(byScore);
+    const rest = filteredResults.filter((x) => !(x.special && x.missing.length === 0));
     const ready = rest.filter((x) => x.missing.length === 0).sort(byScore);
     const near = rest.filter((x) => x.missing.length >= 1 && x.missing.length <= 2).sort((a, b) => (b.pct - a.pct) || (a.missing.length - b.missing.length));
     // فقط غذاهای آماده یا دارای حداکثر دو قلم کسری در کارت‌ها باقی می‌مانند.
@@ -870,16 +910,38 @@
 
     box.innerHTML =
       section('♻️ پیشنهاد ویژه برای جلوگیری از اسراف', special, 'special') +
-      section('✅ آماده پخت (۱۰۰٪ مواد موجود)', ready) +
-      section('🛒 حداکثر ۲ قلم کمبود دارند', near);
+      section('✅ آماده پخت (۱۰۰٪ مواد موجود)', ready);
 
     if (!state.items.length) {
       const note = document.createElement('p');
       note.className = 'cook-inventory-note';
-      note.textContent = 'برای پیشنهادهای دقیق‌تر، موجودی یخچال و فریزر را ثبت کنید. فقط غذاهای آماده یا دارای حداکثر دو قلم کسری نمایش داده می‌شوند.';
+      note.textContent = 'برای مشاهده پیشنهادهای آماده پخت، موجودی یخچال و فریزر را ثبت کنید. غذاهای دارای کمبود در بخش «نیاز به خرید» قرار می‌گیرند.';
       box.prepend(note);
     }
   }
+
+  function openRecipesModal() {
+    const list = RECIPES.map((r) => {
+      const need = r.need.map((n) => (Array.isArray(n) ? n : [n]).map((id) => FOOD[id]?.name || id).join(' یا '));
+      return `<article class="recipe-directory-item"><div class="r-head"><h3>${esc(r.name)}</h3><span class="r-meta">${esc(recipeTypeLabel(r.type))} • ⏱ ${esc(r.t)}</span></div><p><b>مواد اصلی:</b> ${esc(need.join('، ') || 'ثبت نشده')}</p><p><b>اقلام پایه:</b> ${esc(r.st || 'ثبت نشده')}</p></article>`;
+    }).join('');
+    $('#recipesModalBody').innerHTML = `<div class="sheet-head"><div><h2>همه غذاها (${fa(RECIPES.length)})</h2><small class="muted">فهرست بانک غذاها</small></div><button class="icon-btn" data-close aria-label="بستن">✕</button></div><p class="muted recipe-data-note">توجه: داده فعلی پروژه برای هر غذا شامل نام، زمان تقریبی، مواد اصلی و اقلام پایه است؛ مراحل گام‌به‌گام پخت و مقادیر دقیق هنوز در فایل داده‌ها ثبت نشده‌اند.</p><div class="recipe-directory">${list}</div>`;
+    $$('[data-close]', $('#recipesModalBody')).forEach((b) => b.onclick = closeModals);
+    $('#recipesModal').hidden = false;
+  }
+  function openShoppingModal() {
+    const have = new Map();
+    state.items.forEach((it) => { if (statusOf(it) !== 'expired') [it.foodId,'n:'+norm(it.name)].filter(Boolean).forEach((k)=>have.set(k,true)); });
+    const missingRecipes = RECIPES.map((r) => {
+      const missing = r.need.filter((n) => !(Array.isArray(n)?n:[n]).some((id)=>have.has(id)||have.has('n:'+norm(FOOD[id]?.name))));
+      return {r,missing};
+    }).filter((x)=>x.missing.length>=1 && x.missing.length<=2);
+    $('#shoppingModalBody').innerHTML = `<div class="sheet-head"><div><h2>نیاز به خرید</h2><small class="muted">${fa(missingRecipes.length)} غذا با حداکثر دو قلم کمبود</small></div><button class="icon-btn" data-close aria-label="بستن">✕</button></div>${missingRecipes.length ? missingRecipes.map(({r,missing})=>`<article class="recipe-directory-item"><h3>${esc(r.name)}</h3><p><b>مواد موردنیاز:</b> ${esc(missing.map(n=>(Array.isArray(n)?n:[n]).map(id=>FOOD[id]?.name||id).join(' یا ')).join('، '))}</p><small class="muted">${esc(recipeTypeLabel(r.type))} • ${esc(r.t)}</small></article>`).join('') : emptyHTML('در حال حاضر غذایی با یک یا دو قلم کمبود وجود ندارد.')}`;
+    $$('[data-close]', $('#shoppingModalBody')).forEach((b) => b.onclick = closeModals);
+    $('#shoppingModal').hidden = false;
+  }
+  $('#allRecipesBtn').onclick = openRecipesModal;
+  $('#shoppingBtn').onclick = openShoppingModal;
 
   $('#cookSearch').oninput = (e) => { recipeSearch = e.target.value; renderCook(); };
   $('#cookCategories').onclick = (e) => {

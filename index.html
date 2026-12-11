@@ -38,6 +38,7 @@
   <!-- ================= داشبورد ================= -->
   <section id="view-home">
     <div class="summary" id="summary"></div>
+    <div class="btn-row layout-tools"><button class="btn" id="layoutBtn" type="button">⚙️ تنظیم چیدمان یخچال و فریزر</button></div>
 
     <div class="toolbar">
       <input id="fQ" type="search" placeholder="جستجوی ماده یا دسته‌بندی…" autocomplete="off">
@@ -69,7 +70,7 @@
   <section id="view-cook" hidden>
     <div class="panel cook-intro">
       <h2>🍳 چی بپزم؟</h2>
-      <p class="muted">غذاها را بر اساس نوعشان پیدا کنید؛ پیشنهادها با موجودی یخچال و فریزر شما تطبیق داده می‌شوند. اقلام پایه خانه مثل برنج، روغن، نمک و ادویه موجود فرض شده‌اند.</p>
+      <p class="muted">غذاها را بر اساس نوعشان پیدا کنید؛ پیشنهادهای آماده فقط وقتی نمایش داده می‌شوند که تمام مواد اصلی ثبت‌شده موجود باشند. موادی که در «اقلام پایه» نوشته شده‌اند فعلاً موجود فرض می‌شوند و در تطبیق موجودی محاسبه نمی‌شوند.</p>
       <label class="cook-search-wrap" for="cookSearch">
         <span>🔎</span>
         <input id="cookSearch" type="search" placeholder="جست‌وجوی نام غذا یا دسته..." autocomplete="off">
@@ -80,6 +81,7 @@
       </div>
       <div id="cookCategories" class="cook-categories" aria-label="دسته‌بندی غذاها"></div>
     </div>
+    <div class="cook-tools"><button class="btn primary" id="allRecipesBtn" type="button">📖 مشاهده همه غذاها</button><button class="btn" id="shoppingBtn" type="button">🛒 مشاهده غذاهای نیازمند خرید</button></div>
     <div id="cookView" aria-live="polite"></div>
   </section>
 
@@ -198,6 +200,30 @@
     <div class="btn-row end"><button class="btn primary" id="locAddBtn">＋ افزودن به این جایگاه</button></div>
   </div>
 </div>
+
+
+
+<div class="modal" id="layoutModal" hidden>
+  <div class="sheet">
+    <div class="sheet-head"><div><h2>طراحی یخچال و فریزر</h2><small class="muted">تعداد بخش‌های واقعی دستگاه خود را وارد کنید.</small></div><button class="icon-btn" data-close aria-label="بستن">✕</button></div>
+    <form id="layoutForm">
+      <h3>یخچال</h3><div class="row2">
+        <label class="field">طبقات بدنه<input type="number" min="0" max="12" name="fridgeShelves" required></label>
+        <label class="field">کشوها<input type="number" min="0" max="12" name="fridgeDrawers" required></label>
+      </div>
+      <label class="field">طبقات در یخچال<input type="number" min="0" max="12" name="fridgeDoor" required></label>
+      <h3>فریزر</h3><div class="row2">
+        <label class="field">ردیف‌ها / طبقات<input type="number" min="0" max="12" name="freezerRows" required></label>
+        <label class="field">کشوها<input type="number" min="0" max="12" name="freezerDrawers" required></label>
+      </div>
+      <label class="field">طبقات در فریزر<input type="number" min="0" max="12" name="freezerDoor" required></label>
+      <p class="muted small">اگر در بخشی ماده غذایی ثبت شده باشد، تعداد آن بخش کمتر از جایگاه‌های دارای موجودی نمی‌شود.</p>
+      <div class="btn-row end"><button type="button" class="btn" data-close>انصراف</button><button class="btn primary" type="submit">ذخیره چیدمان</button></div>
+    </form>
+  </div>
+</div>
+<div class="modal" id="recipesModal" hidden><div class="sheet wide-sheet" id="recipesModalBody"></div></div>
+<div class="modal" id="shoppingModal" hidden><div class="sheet wide-sheet" id="shoppingModalBody"></div></div>
 
 <div id="toast" class="toast" hidden></div>
 

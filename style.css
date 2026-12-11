@@ -1,21 +1,6 @@
 /* ============================================================
    style.css — یخچال‌یار
    ============================================================ */
-@font-face {
-  font-family: 'Shabnam';
-  src: url('Shabnam.ttf') format('truetype');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Shabnam';
-  src: url('Shabnam_Bold.ttf') format('truetype');
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
 :root {
   --bg: #eff7f7;
   --surface: #ffffff;
@@ -63,7 +48,7 @@
 html { scroll-behavior: smooth; }
 body {
   margin: 0;
-  font-family: 'Shabnam', Tahoma, sans-serif;
+  font-family: Tahoma, 'Noto Sans Arabic', 'Noto Naskh Arabic', sans-serif;
   background: var(--bg);
   color: var(--text);
   line-height: 1.7;
@@ -650,4 +635,41 @@ body.modal-open { overflow: hidden; }
   .showcase-tile strong { font-size: .78rem; }
   .slot-grid { gap: 7px; }
   .slot-tile { min-height: 148px; }
+}
+
+
+/* ---------- بهینه‌سازی چیدمان و پنجره‌های جدید ---------- */
+.layout-tools, .cook-tools { display:flex; flex-wrap:wrap; gap:10px; margin:12px 0 16px; }
+.cook-tools .btn { flex:1 1 190px; min-height:46px; }
+.wide-sheet { width:min(760px, 100%); max-height:min(88dvh, 900px); overflow:auto; }
+.recipe-directory { display:grid; gap:10px; margin-top:12px; }
+.recipe-directory-item { background:var(--surface2); border:1px solid var(--border); border-radius:14px; padding:13px; }
+.recipe-directory-item h3 { font-size:1rem; margin-bottom:6px; }
+.recipe-directory-item p { font-size:.88rem; margin-top:5px; overflow-wrap:anywhere; }
+.recipe-directory-item .r-head { display:flex; flex-direction:column; align-items:flex-start; gap:3px; }
+.recipe-data-note { padding:10px 12px; border-radius:12px; background:var(--warn-bg); color:var(--text); font-size:.82rem; margin:10px 0; }
+#layoutForm h3 { margin:16px 0 8px; font-size:1rem; }
+#layoutForm input[type=number] { width:100%; min-width:0; margin-top:5px; }
+#layoutForm .field { display:block; font-size:.88rem; }
+@media (max-width: 600px) {
+  body { font-size:15px; line-height:1.65; padding-bottom:calc(var(--nav-h) + 82px + env(safe-area-inset-bottom)); }
+  .container { width:100%; padding:12px 12px 24px; }
+  .topbar { padding-inline:12px; }
+  .brand-ico { width:40px; height:40px; }
+  .brand h1 { font-size:1.08rem; }
+  .brand p { font-size:.7rem; }
+  h2 { font-size:1.12rem; }
+  h3 { font-size:1rem; }
+  button, input, select { font-size: .92rem; }
+  .btn, .loc-trigger { min-height:44px; }
+  .sheet { width:100%; max-height:90dvh; border-radius:20px 20px 0 0; padding:16px 13px calc(18px + env(safe-area-inset-bottom)); }
+  .modal { align-items:flex-end; padding:0; }
+  .wide-sheet { max-height:92dvh; }
+  .recipe-directory-item { padding:11px; }
+  .recipe-directory-item p { font-size:.84rem; }
+  .cook-tools { display:grid; grid-template-columns:1fr; }
+  .cook-tools .btn { width:100%; }
+  .toolbar { gap:8px; }
+  .toolbar input, .toolbar select { min-width:0; width:100%; }
+  .nav { height:calc(var(--nav-h) + env(safe-area-inset-bottom)); padding-bottom:env(safe-area-inset-bottom); }
 }
