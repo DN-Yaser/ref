@@ -34,6 +34,25 @@
   let editingId = null;
   let selectedFood = null;
   let dateTouched = false;
+  let selectedRecipeType = 'all';
+  let recipeSearch = '';
+
+  // دسته‌بندی نمایشی دستورها؛ نوع اصلی هر دستور در data.js حفظ می‌شود.
+  const RECIPE_TYPES = [
+    { id: 'خورش', label: 'خورشت‌ها', icon: '🍲' },
+    { id: 'پلو', label: 'پلو و چلو', icon: '🍚' },
+    { id: 'کوکو', label: 'کوکو، کتلت و شامی', icon: '🥘' },
+    { id: 'کباب', label: 'کباب‌ها', icon: '🍢' },
+    { id: 'آش و سوپ', label: 'آش و سوپ', icon: '🥣' },
+    { id: 'خوراک', label: 'خوراک‌ها و غذاهای سنتی', icon: '🍛' },
+    { id: 'سالاد', label: 'سالاد و مخلفات', icon: '🥗' },
+    { id: 'ماکارونی', label: 'ماکارونی و پاستا', icon: '🍝' },
+    { id: 'فست‌فود', label: 'فست‌فود و ساندویچ', icon: '🍔' },
+    { id: 'صبحانه', label: 'صبحانه', icon: '🍳' },
+    { id: 'دسر', label: 'دسر و شیرینی', icon: '🍮' },
+    { id: 'پیش‌غذا', label: 'پیش‌غذا', icon: '🧆' }
+  ];
+  const recipeTypeLabel = (type) => (RECIPE_TYPES.find((x) => x.id === type) || {}).label || type;
 
   /* ---------- تاریخ ---------- */
   const pad = (n) => String(n).padStart(2, '0');
@@ -577,10 +596,11 @@
   /* ---------- «چی بپزم؟» ---------- */
   function renderCook() {
     const box = $('#cookView');
-    if (!state.items.length) {
-      box.innerHTML = emptyHTML('برای دیدن پیشنهاد غذا، ابتدا موجودی یخچال و فریزر را ثبت کنید.');
-      return;
-    }
+    const categoriesBox = $('#cookCategories');
+    const countBox = $('#cookCount');
+    const searchBox = $('#cookSearch');
+    if (!box || !categoriesBox) return;
+
     // کلیدهای موجود: id ماده یا نام. اقلام منقضی حساب نمی‌شوند.
     const have = new Map();
     state.items.forEach((it) => {
@@ -593,7 +613,7 @@
     });
     const lookup = (id) => have.get(id) || have.get('n:' + norm(FOOD[id].name));
 
-    const results = RECIPES.map((r) => {
+    const allResults = RECIPES.map((r) => {
       let ok = 0; const ings = []; const missing = []; const soonUsed = [];
       r.need.forEach((n) => {
         const alts = Array.isArray(n) ? n : [n];
@@ -613,19 +633,46 @@
       return { r, pct, ings, missing, soonUsed, special: soonUsed.length > 0 && missing.length <= 2 };
     });
 
+    const normalizedSearch = norm(recipeSearch);
+    const filteredResults = allResults.filter((x) => {
+      const matchesType = selectedRecipeType === 'all' || x.r.type === selectedRecipeType;
+      const matchesSearch = !normalizedSearch || norm(x.r.name).includes(normalizedSearch) || norm(recipeTypeLabel(x.r.type)).includes(normalizedSearch);
+      return matchesType && matchesSearch;
+    });
+
+    const categoryCounts = Object.fromEntries(RECIPE_TYPES.map((t) => [t.id, allResults.filter((x) => x.r.type === t.id).length]));
+    const categoryButtons = [
+      { id: 'all', label: 'همه غذاها', icon: '🍽️', count: allResults.length },
+      ...RECIPE_TYPES.map((t) => ({ ...t, count: categoryCounts[t.id] || 0 }))
+    ].filter((c) => c.count > 0 || c.id === 'all');
+    categoriesBox.innerHTML = categoryButtons.map((c) => `
+      <button type="button" class="cook-category ${selectedRecipeType === c.id ? 'active' : ''}" data-recipe-type="${esc(c.id)}" aria-pressed="${selectedRecipeType === c.id}">
+        <span class="cook-category-icon">${c.icon}</span>
+        <span class="cook-category-label">${esc(c.label)}</span>
+        <small>${fa(c.count)}</small>
+      </button>`).join('');
+    if (searchBox && searchBox.value !== recipeSearch) searchBox.value = recipeSearch;
+    if (countBox) countBox.textContent = `${fa(filteredResults.length)} غذا`;
+
+    if (!filteredResults.length) {
+      box.innerHTML = emptyHTML('غذایی با این نام یا در این دسته‌بندی پیدا نشد.');
+      return;
+    }
+
     const byScore = (a, b) => (b.soonUsed.length - a.soonUsed.length) || (b.pct - a.pct) || (a.missing.length - b.missing.length);
-    const special = results.filter((x) => x.special).sort(byScore);
-    const rest = results.filter((x) => !x.special);
+    const special = filteredResults.filter((x) => x.special).sort(byScore);
+    const rest = filteredResults.filter((x) => !x.special);
     const ready = rest.filter((x) => x.missing.length === 0).sort(byScore);
     const near = rest.filter((x) => x.missing.length >= 1 && x.missing.length <= 2).sort((a, b) => (b.pct - a.pct) || (a.missing.length - b.missing.length));
-    const far = rest.filter((x) => x.missing.length > 2 && x.pct >= 30).sort((a, b) => b.pct - a.pct);
+    // همه دستورها قابل دسترسی می‌مانند؛ حتی اگر موجودی فعلی تطابق کمی داشته باشد.
+    const far = rest.filter((x) => x.missing.length > 2).sort((a, b) => (b.pct - a.pct) || (a.missing.length - b.missing.length));
 
     const card = (x) => `
       <article class="recipe ${x.special ? 'special' : ''}">
         ${x.special ? `<span class="ribbon">♻️ پیشنهاد ویژه برای جلوگیری از اسراف</span>` : ''}
         <div class="r-head"><h3>${esc(x.r.name)}</h3><span class="pct">${fa(x.pct)}٪</span></div>
         <div class="bar"><i style="width:${x.pct}%"></i></div>
-        <div class="r-meta">${esc(x.r.type)} • ⏱ ${esc(x.r.t)}</div>
+        <div class="r-meta">${esc(recipeTypeLabel(x.r.type))} • ⏱ ${esc(x.r.t)}</div>
         <div class="chips">${x.ings.map((i) => `<span class="chip ${i.st === 'miss' ? 'miss' : i.st === 'soon' ? 'soon' : ''}">${i.st === 'soon' ? '⏰ ' : i.st === 'miss' ? '✕ ' : '✓ '}${esc(i.label)}</span>`).join('')}</div>
         ${x.special ? `<p class="r-ready" style="color:var(--warn)">در حال انقضا: ${esc(x.soonUsed.join('، '))}</p>` : ''}
         ${x.missing.length ? `<p class="r-miss">کسری: ${esc(x.missing.join('، '))}</p>` : `<p class="r-ready">✅ همه مواد موجود است — آماده پخت</p>`}
@@ -635,15 +682,28 @@
     const section = (title, arr, cls = '') => arr.length
       ? `<h3 class="sec-title ${cls}">${title} <small class="muted">(${fa(arr.length)})</small></h3><div class="grid">${arr.map(card).join('')}</div>` : '';
 
+    const browseMode = selectedRecipeType !== 'all' || Boolean(normalizedSearch);
     box.innerHTML =
       section('♻️ پیشنهاد ویژه برای جلوگیری از اسراف', special, 'special') +
       section('✅ آماده پخت (۱۰۰٪ مواد موجود)', ready) +
       section('🛒 فقط ۱ یا ۲ قلم کمبود دارند', near) +
-      (far.length ? `<details class="more"><summary>نمایش غذاهای با تطابق کمتر (${fa(far.length)})</summary><div class="grid">${far.map(card).join('')}</div></details>` : '') ||
-      emptyHTML('فعلاً غذایی با موجودی شما تطابق ندارد.');
+      (far.length ? `<details class="more" ${browseMode ? 'open' : ''}><summary>سایر غذاها (${fa(far.length)}) — با مواد اولیه بیشتر</summary><div class="grid">${far.map(card).join('')}</div></details>` : '');
 
-    if (!special.length && !ready.length && !near.length && !far.length) box.innerHTML = emptyHTML('فعلاً غذایی با موجودی شما تطابق ندارد.');
+    if (!state.items.length) {
+      const note = document.createElement('p');
+      note.className = 'cook-inventory-note';
+      note.textContent = 'برای تطبیق دقیق‌تر پیشنهادها، موجودی یخچال و فریزر را ثبت کنید. در حال حاضر همه دستورها قابل مشاهده‌اند.';
+      box.prepend(note);
+    }
   }
+
+  $('#cookSearch').oninput = (e) => { recipeSearch = e.target.value; renderCook(); };
+  $('#cookCategories').onclick = (e) => {
+    const button = e.target.closest('[data-recipe-type]');
+    if (!button) return;
+    selectedRecipeType = button.dataset.recipeType;
+    renderCook();
+  };
 
   /* ---------- پشتیبان‌گیری ---------- */
   $('#exportBtn').onclick = () => {

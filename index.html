@@ -66,11 +66,20 @@
 
   <!-- ================= چی بپزم ================= -->
   <section id="view-cook" hidden>
-    <div class="panel">
+    <div class="panel cook-intro">
       <h2>🍳 چی بپزم؟</h2>
-      <p class="muted">غذاها بر اساس موجودی فعلی یخچال و فریزر شما مرتب می‌شوند. اقلام پایه خانه (برنج، روغن، نمک، ادویه، آرد و…) موجود فرض شده‌اند و اقلام منقضی‌شده حساب نمی‌شوند.</p>
+      <p class="muted">غذاها را بر اساس نوعشان پیدا کنید؛ پیشنهادها با موجودی یخچال و فریزر شما تطبیق داده می‌شوند. اقلام پایه خانه مثل برنج، روغن، نمک و ادویه موجود فرض شده‌اند.</p>
+      <label class="cook-search-wrap" for="cookSearch">
+        <span>🔎</span>
+        <input id="cookSearch" type="search" placeholder="جست‌وجوی نام غذا یا دسته..." autocomplete="off">
+      </label>
+      <div class="cook-category-head">
+        <b>دسته‌بندی غذاها</b>
+        <small id="cookCount" class="muted"></small>
+      </div>
+      <div id="cookCategories" class="cook-categories" aria-label="دسته‌بندی غذاها"></div>
     </div>
-    <div id="cookView"></div>
+    <div id="cookView" aria-live="polite"></div>
   </section>
 
   <!-- ================= پشتیبان ================= -->

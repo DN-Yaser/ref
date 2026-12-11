@@ -229,6 +229,40 @@ button { cursor: pointer; }
 .btn.primary { background: var(--primary); color: var(--on-primary); border-color: var(--primary); font-weight: 700; }
 .btn.danger { background: var(--danger-bg); color: var(--danger); border-color: transparent; }
 
+
+/* ---------- دسته‌بندی و جست‌وجوی غذاها ---------- */
+.cook-intro { margin-bottom: 14px; }
+.cook-search-wrap {
+  display: flex; align-items: center; gap: 9px; margin-top: 14px;
+  padding: 0 13px; min-height: 48px; border: 1.5px solid var(--border);
+  border-radius: 15px; background: var(--surface2); color: var(--muted);
+}
+.cook-search-wrap input {
+  width: 100%; min-width: 0; border: 0; outline: 0; background: transparent;
+  color: var(--text); padding: 10px 0;
+}
+.cook-search-wrap input::placeholder { color: var(--muted); }
+.cook-category-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 15px 2px 8px; }
+.cook-category-head b { font-size: .92rem; }
+.cook-category-head small { font-size: .78rem; }
+.cook-categories {
+  display: flex; gap: 8px; overflow-x: auto; padding: 2px 1px 9px;
+  scrollbar-width: thin; overscroll-behavior-inline: contain;
+}
+.cook-category {
+  flex: 0 0 auto; display: flex; align-items: center; gap: 7px;
+  min-height: 42px; padding: 7px 11px; border-radius: 14px;
+  border: 1px solid var(--border); background: var(--surface2); color: var(--text);
+  font-size: .8rem; white-space: nowrap; transition: background .15s, border-color .15s;
+}
+.cook-category.active { background: var(--primary); border-color: var(--primary); color: var(--on-primary); font-weight: 700; }
+.cook-category-icon { font-size: 1.05rem; }
+.cook-category small { opacity: .8; font-size: .72rem; }
+.cook-inventory-note {
+  margin: 10px 0; padding: 10px 13px; border-radius: 14px;
+  background: var(--ice); border: 1px solid var(--border); color: var(--muted); font-size: .82rem;
+}
+
 /* ---------- غذاها ---------- */
 .sec-title { margin: 18px 4px 8px; font-size: 1.05rem; font-weight: 700; }
 .sec-title.special { color: #0b7a73; }
